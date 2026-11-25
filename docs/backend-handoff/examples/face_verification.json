@@ -1,0 +1,36 @@
+{
+  "verifyFaceRequest": {
+    "image": "<BASE64_JPEG_NO_WRAP>"
+  },
+  "verifyFaceSuccessResponse": {
+    "success": true,
+    "message": null,
+    "data": {
+      "faces_detected": 1,
+      "confidence": 0.96,
+      "gender": "male",
+      "verified": true,
+      "message": null
+    }
+  },
+  "verifyFaceRejectedLowConfidenceResponse": {
+    "success": true,
+    "message": null,
+    "data": {
+      "faces_detected": 1,
+      "confidence": 0.58,
+      "gender": "male",
+      "verified": false,
+      "message": "Low confidence score"
+    }
+  },
+  "updateVerificationRequest": {
+    "id": "usr_101",
+    "isImageVerified": true,
+    "isVoiceVerified": false
+  },
+  "updateVerificationResponse": {
+    "success": true,
+    "message": "Verification updated"
+  }
+}

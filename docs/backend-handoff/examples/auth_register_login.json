@@ -1,0 +1,55 @@
+{
+  "loginRequest": {
+    "email": "arjun@example.com",
+    "platform": "google"
+  },
+  "registerRequest": {
+    "email": "arjun@example.com",
+    "platform": "google",
+    "firstName": "Arjun",
+    "dob": "2008-03-11T06:35:00.000Z",
+    "city": "Bengaluru",
+    "state": "Karnataka",
+    "country": "India",
+    "mobileNumber": "9876543210",
+    "profession": "Software Engineer",
+    "workTiming": "2026-11-13T03:30:00.000Z",
+    "typeOfWork": "Backend API and distributed systems work"
+  },
+  "authSuccessResponse": {
+    "success": true,
+    "message": "Authentication successful",
+    "data": {
+      "token": "<JWT_TOKEN_REDACTED>",
+      "user": {
+        "id": "usr_101",
+        "name": "arjun",
+        "email": "arjun@example.com",
+        "dob": "2008-03-11T06:35:00.000Z",
+        "ageBracket": null,
+        "country": "India",
+        "state": "Karnataka",
+        "city": "Bengaluru",
+        "mobileNumber": "9876543210",
+        "profession": "Software Engineer",
+        "workTiming": "2026-11-13T03:30:00.000Z",
+        "typeOfWork": "Backend API and distributed systems work",
+        "helps": [],
+        "interests": [],
+        "isImageVerified": false,
+        "isVoiceVerified": false,
+        "isProfileVerified": false,
+        "homieId": "HOM-10142"
+      }
+    }
+  },
+  "updateProfileHelpsRequest": {
+    "id": "usr_101",
+    "helps": ["Career Stress", "Anxiety"]
+  },
+  "errorResponse": {
+    "success": false,
+    "message": "Invalid or expired authentication token",
+    "data": null
+  }
+}

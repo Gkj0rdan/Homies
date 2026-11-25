@@ -1,0 +1,985 @@
+openapi: 3.0.3
+info:
+  title: Homies Backend API
+  version: 1.0.0
+  description: >
+    Reverse-engineered REST API contract for the Homies native Android client.
+    Socket.IO events are documented separately in SOCKET_EVENTS.md.
+servers:
+  - url: https://api.homies.support/api
+    description: Production API base URL (NetworkModule.kt)
+
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  schemas:
+    ApiEnvelopeBase:
+      type: object
+      required: [success]
+      properties:
+        success:
+          type: boolean
+        message:
+          type: string
+          nullable: true
+
+    User:
+      type: object
+      required: [id, name, email]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        email:
+          type: string
+          format: email
+        dob:
+          type: string
+          format: date-time
+          nullable: true
+        ageBracket:
+          type: string
+          nullable: true
+        country:
+          type: string
+          nullable: true
+        state:
+          type: string
+          nullable: true
+        city:
+          type: string
+          nullable: true
+        mobileNumber:
+          type: string
+          nullable: true
+        profession:
+          type: string
+          nullable: true
+        workTiming:
+          type: string
+          format: date-time
+          nullable: true
+        typeOfWork:
+          type: string
+          nullable: true
+        helps:
+          type: array
+          items:
+            type: string
+        interests:
+          type: array
+          items:
+            type: string
+        isImageVerified:
+          type: boolean
+        isVoiceVerified:
+          type: boolean
+        isProfileVerified:
+          type: boolean
+        homieId:
+          type: string
+          nullable: true
+
+    UserData:
+      type: object
+      required: [user, token]
+      properties:
+        user:
+          $ref: '#/components/schemas/User'
+        token:
+          type: string
+
+    LoginRequest:
+      type: object
+      required: [email, platform]
+      properties:
+        email:
+          type: string
+          format: email
+        platform:
+          type: string
+          example: google
+
+    RegisterRequest:
+      type: object
+      required: [email, platform, firstName, dob, city, state, country, mobileNumber, profession, workTiming, typeOfWork]
+      properties:
+        email:
+          type: string
+          format: email
+        platform:
+          type: string
+          example: google
+        firstName:
+          type: string
+        dob:
+          type: string
+          format: date-time
+        city:
+          type: string
+        state:
+          type: string
+        country:
+          type: string
+        mobileNumber:
+          type: string
+        profession:
+          type: string
+        workTiming:
+          type: string
+          format: date-time
+        typeOfWork:
+          type: string
+
+    UpdateProfileRequest:
+      type: object
+      required: [id]
+      properties:
+        id:
+          type: string
+        helps:
+          type: array
+          items:
+            type: string
+          nullable: true
+        interests:
+          type: array
+          items:
+            type: string
+          nullable: true
+
+    VerificationResult:
+      type: object
+      required: [faces_detected, confidence, verified]
+      properties:
+        faces_detected:
+          type: integer
+        confidence:
+          type: number
+          format: double
+        gender:
+          type: string
+          nullable: true
+        verified:
+          type: boolean
+        message:
+          type: string
+          nullable: true
+
+    UpdateVerificationRequest:
+      type: object
+      required: [id, isImageVerified, isVoiceVerified]
+      properties:
+        id:
+          type: string
+        isImageVerified:
+          type: boolean
+        isVoiceVerified:
+          type: boolean
+
+    HelpItem:
+      type: object
+      properties:
+        id:
+          type: string
+        help:
+          type: string
+
+    InterestItem:
+      type: object
+      properties:
+        id:
+          type: string
+        interest:
+          type: string
+
+    MediaAttachment:
+      type: object
+      required: [type, uri]
+      properties:
+        type:
+          type: string
+          enum: [image, video]
+        uri:
+          type: string
+        _id:
+          type: string
+          nullable: true
+
+    Post:
+      type: object
+      required: [id, userId, authorName, type, content]
+      properties:
+        id:
+          type: string
+        userId:
+          type: string
+        authorName:
+          type: string
+        type:
+          type: string
+          enum: [HELP, SOCIAL, TRUE_EVENTS]
+        content:
+          type: string
+        media:
+          type: array
+          items:
+            $ref: '#/components/schemas/MediaAttachment'
+        hashtags:
+          type: array
+          items:
+            type: string
+        pats:
+          type: integer
+        isPatted:
+          type: boolean
+        totalComments:
+          type: integer
+        createdAt:
+          type: string
+          format: date-time
+
+    CreatePostRequest:
+      type: object
+      required: [type, content]
+      properties:
+        type:
+          type: string
+          enum: [HELP, SOCIAL]
+        content:
+          type: string
+        media:
+          type: array
+          items:
+            $ref: '#/components/schemas/MediaAttachment'
+        hashtags:
+          type: array
+          items:
+            type: string
+
+    Comment:
+      type: object
+      required: [id, postId, userId, name, content]
+      properties:
+        id:
+          type: string
+        postId:
+          type: string
+        userId:
+          type: string
+        name:
+          type: string
+        content:
+          type: string
+        parentCommentId:
+          type: string
+          nullable: true
+        pats:
+          type: integer
+        isPatted:
+          type: boolean
+        repliesCount:
+          type: integer
+        postedTime:
+          type: string
+          format: date-time
+
+    CreateCommentRequest:
+      type: object
+      required: [postId, content]
+      properties:
+        postId:
+          type: string
+        content:
+          type: string
+        parentCommentId:
+          type: string
+          nullable: true
+
+    UploadedFileDto:
+      type: object
+      properties:
+        url:
+          type: string
+        path:
+          type: string
+          nullable: true
+        mimetype:
+          type: string
+        filename:
+          type: string
+
+    ExpertUser:
+      type: object
+      required: [id, name, status]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        email:
+          type: string
+          nullable: true
+        homiesId:
+          type: string
+          nullable: true
+        status:
+          type: string
+          enum: [online, offline]
+        profession:
+          type: string
+          nullable: true
+        helps:
+          type: array
+          items:
+            type: string
+
+    ChatUserRef:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+          nullable: true
+        firstName:
+          type: string
+          nullable: true
+        homiesId:
+          type: string
+          nullable: true
+        status:
+          type: string
+          nullable: true
+
+    LastMessageRef:
+      type: object
+      properties:
+        message:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+
+    ConversationData:
+      type: object
+      required: [id]
+      properties:
+        id:
+          type: string
+        status:
+          type: string
+          enum: [active, completed]
+        expert_id:
+          $ref: '#/components/schemas/ChatUserRef'
+        user_id:
+          $ref: '#/components/schemas/ChatUserRef'
+        lastMessage:
+          $ref: '#/components/schemas/LastMessageRef'
+        updatedAt:
+          type: string
+          format: date-time
+          nullable: true
+
+    ChatMessage:
+      type: object
+      required: [_id, convId, sender_id, sender_type, message, timestamp]
+      properties:
+        _id:
+          type: string
+        convId:
+          type: string
+        sender_id:
+          type: string
+        sender_type:
+          type: string
+          enum: [user, expert]
+        sender_details:
+          $ref: '#/components/schemas/ChatUserRef'
+        receiver_id:
+          type: string
+        receiver_detail:
+          $ref: '#/components/schemas/ChatUserRef'
+        message:
+          type: string
+        read_receipt:
+          type: boolean
+        timestamp:
+          type: string
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+          nullable: true
+
+paths:
+  /auth/register:
+    post:
+      summary: Register a new user after Google Sign-In and 6-step onboarding
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+      responses:
+        '200':
+          description: Registration succeeded
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiEnvelopeBase'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/UserData'
+
+  /auth/login:
+    post:
+      summary: Authenticate existing user by Google email
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: Login succeeded
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiEnvelopeBase'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/UserData'
+
+  /auth/profile:
+    get:
+      summary: Fetch user profile by userId
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: userId
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: User profile (Android expects User directly in data)
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiEnvelopeBase'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/User'
+
+  /auth/update-profile:
+    put:
+      summary: Update user helps and/or interests
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateProfileRequest'
+      responses:
+        '200':
+          description: Updated user
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiEnvelopeBase'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/User'
+
+  /auth/verification:
+    patch:
+      summary: Persist user face/voice verification status
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateVerificationRequest'
+      responses:
+        '200':
+          description: Verification status updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiEnvelopeBase'
+
+  /verification/image:
+    post:
+      summary: Analyze Base64 selfie for face count, confidence, and gender
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [image]
+              properties:
+                image:
+                  type: string
+      responses:
+        '200':
+          description: Verification analysis result
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiEnvelopeBase'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/VerificationResult'
+
+  /helps:
+    get:
+      summary: List available help categories
+      responses:
+        '200':
+          description: Help categories
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiEnvelopeBase'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          helps:
+                            type: array
+                            items:
+                              $ref: '#/components/schemas/HelpItem'
+
+  /interests:
+    get:
+      summary: List available specialization/interest categories
+      responses:
+        '200':
+          description: Interest categories
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiEnvelopeBase'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          interests:
+                            type: array
+                            items:
+                              $ref: '#/components/schemas/InterestItem'
+
+  /hashtags:
+    get:
+      summary: List available post hashtags
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Hashtags list
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiEnvelopeBase'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          hashtags:
+                            type: array
+                            items:
+                              type: string
+
+  /upload/multiple:
+    post:
+      summary: Upload up to 5 image/video files for a post
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                files:
+                  type: array
+                  items:
+                    type: string
+                    format: binary
+      responses:
+        '200':
+          description: Uploaded file descriptors
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiEnvelopeBase'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          files:
+                            type: array
+                            items:
+                              $ref: '#/components/schemas/UploadedFileDto'
+
+  /posts:
+    get:
+      summary: Fetch paginated feed posts by type
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: page
+          in: query
+          required: true
+          schema:
+            type: integer
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 10
+        - name: type
+          in: query
+          required: true
+          schema:
+            type: string
+            enum: [HELP, SOCIAL, TRUE_EVENTS]
+      responses:
+        '200':
+          description: Paginated posts
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiEnvelopeBase'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          posts:
+                            type: array
+                            items:
+                              $ref: '#/components/schemas/Post'
+                          page:
+                            type: integer
+                          totalPages:
+                            type: integer
+    post:
+      summary: Create a HELP or SOCIAL post
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreatePostRequest'
+      responses:
+        '200':
+          description: Created post
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiEnvelopeBase'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/Post'
+
+  /posts/{id}:
+    get:
+      summary: Get single post details
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Post details (Android expects Post directly in data)
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiEnvelopeBase'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/Post'
+
+  /posts/{id}/toggle-like:
+    post:
+      summary: Toggle Pat/like on a post
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Like toggled
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiEnvelopeBase'
+
+  /comments:
+    get:
+      summary: Fetch paginated top-level comments or nested replies
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: page
+          in: query
+          required: true
+          schema:
+            type: integer
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 5
+        - name: postId
+          in: query
+          schema:
+            type: string
+        - name: commentId
+          in: query
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Paginated comments (MUST use totalPages key for Android)
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiEnvelopeBase'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          comments:
+                            type: array
+                            items:
+                              $ref: '#/components/schemas/Comment'
+                          page:
+                            type: integer
+                          totalPages:
+                            type: integer
+    post:
+      summary: Create a comment or nested reply
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateCommentRequest'
+      responses:
+        '200':
+          description: Created comment
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiEnvelopeBase'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/Comment'
+
+  /comments/{id}/toggle-like:
+    post:
+      summary: Toggle Pat/like on a comment
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Comment like toggled
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiEnvelopeBase'
+
+  /users/experts:
+    get:
+      summary: Fetch paginated list of experts
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 10
+      responses:
+        '200':
+          description: Paginated experts
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiEnvelopeBase'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          list:
+                            type: array
+                            items:
+                              $ref: '#/components/schemas/ExpertUser'
+                          pageMeta:
+                            type: object
+                            properties:
+                              page:
+                                type: integer
+                              pages:
+                                type: integer
+
+  /chats/conversations:
+    get:
+      summary: Fetch paginated conversations for authenticated user
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 10
+      responses:
+        '200':
+          description: Paginated conversations
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiEnvelopeBase'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          conversations:
+                            type: array
+                            items:
+                              $ref: '#/components/schemas/ConversationData'
+                          currentPage:
+                            type: integer
+                          totalPages:
+                            type: integer
+    post:
+      summary: Create or retrieve an active conversation with an expert
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [expertId]
+              properties:
+                expertId:
+                  type: string
+      responses:
+        '200':
+          description: Conversation object
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiEnvelopeBase'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/ConversationData'
+
+  /chats/conversations/{id}/messages:
+    get:
+      summary: Fetch messages for a conversation (newest-first)
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Message history
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiEnvelopeBase'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/ChatMessage'

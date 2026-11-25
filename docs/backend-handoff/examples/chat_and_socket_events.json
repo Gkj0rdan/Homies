@@ -1,0 +1,78 @@
+{
+  "createConversationRequest": {
+    "expertId": "expert_1"
+  },
+  "createConversationResponse": {
+    "success": true,
+    "data": {
+      "id": "conv_1",
+      "status": "active",
+      "expert_id": {
+        "id": "expert_1",
+        "name": "Dr. Siddharth Rao",
+        "status": "online"
+      }
+    }
+  },
+  "getConversationsResponse": {
+    "success": true,
+    "data": {
+      "conversations": [
+        {
+          "id": "conv_1",
+          "status": "active",
+          "expert_id": {
+            "id": "expert_1",
+            "name": "Dr. Siddharth Rao",
+            "status": "online"
+          },
+          "lastMessage": {
+            "message": "Just trying to balance work pressure and sleep.",
+            "createdAt": "2026-11-13T09:02:00.000Z"
+          },
+          "updatedAt": "2026-11-13T09:02:00.000Z"
+        }
+      ],
+      "currentPage": 1,
+      "totalPages": 1
+    }
+  },
+  "socket_join_chat": "conv_1",
+  "socket_leave_room": {
+    "conversationId": "conv_1"
+  },
+  "socket_send_message": {
+    "convId": "conv_1",
+    "message": "Hello, I need someone to talk to.",
+    "receiver_id": "expert_1",
+    "sender_id": "usr_101",
+    "sender_details": {
+      "id": "usr_101",
+      "name": "arjun"
+    },
+    "receiver_detail": {
+      "id": "expert_1",
+      "name": "Dr. Siddharth Rao"
+    }
+  },
+  "socket_receive_message": {
+    "_id": "msg_101",
+    "convId": "conv_1",
+    "sender_id": "expert_1",
+    "sender_type": "expert",
+    "message": "I am here to listen. What is on your mind?",
+    "read_receipt": false,
+    "timestamp": "2026-11-13T10:15:05.000Z"
+  },
+  "socket_chat_update": {
+    "convId": "conv_1",
+    "lastMessage": {
+      "message": "I am here to listen. What is on your mind?",
+      "createdAt": "2026-11-13T10:15:05.000Z"
+    }
+  },
+  "socket_status_change": {
+    "userId": "expert_2",
+    "status": "online"
+  }
+}

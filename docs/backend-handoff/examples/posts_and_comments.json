@@ -1,0 +1,66 @@
+{
+  "createPostRequest": {
+    "type": "SOCIAL",
+    "content": "Morning 5K done before work. Small wins build momentum!",
+    "media": [
+      {
+        "type": "image",
+        "uri": "https://cdn.homies.support/uploads/sample_run.jpg"
+      }
+    ],
+    "hashtags": ["Fitness", "Routine"]
+  },
+  "getPostsResponse": {
+    "success": true,
+    "data": {
+      "posts": [
+        {
+          "id": "post_social_1",
+          "userId": "usr_102",
+          "authorName": "rahul_k",
+          "type": "SOCIAL",
+          "content": "Morning 5K done before work. Small wins build momentum!",
+          "media": [
+            {
+              "type": "image",
+              "uri": "https://cdn.homies.support/uploads/sample_run.jpg"
+            }
+          ],
+          "hashtags": ["Fitness", "Routine"],
+          "pats": 28,
+          "isPatted": true,
+          "totalComments": 1,
+          "createdAt": "2026-11-12T07:15:00.000Z"
+        }
+      ],
+      "page": 1,
+      "totalPages": 2
+    }
+  },
+  "getCommentsResponse": {
+    "success": true,
+    "data": {
+      "comments": [
+        {
+          "id": "comment_1",
+          "postId": "post_help_1",
+          "userId": "usr_102",
+          "name": "rahul_k",
+          "content": "Take a 20-minute walk without your phone after logging off.",
+          "parentCommentId": null,
+          "pats": 5,
+          "isPatted": false,
+          "repliesCount": 1,
+          "postedTime": "2026-11-12T19:00:00.000Z"
+        }
+      ],
+      "page": 1,
+      "totalPages": 2
+    }
+  },
+  "createCommentRequest": {
+    "postId": "post_help_1",
+    "content": "Tried this tonight and it helped clear my head!",
+    "parentCommentId": "comment_1"
+  }
+}

@@ -1,0 +1,92 @@
+package com.homies.men.data.model
+
+import com.google.gson.annotations.SerializedName
+
+enum class PostType {
+    HELP,
+    SOCIAL,
+    TRUE_EVENTS
+}
+
+data class MediaAttachment(
+    val type: String = "image",
+    @SerializedName(value = "uri", alternate = ["url"])
+    val uri: String = "",
+    @SerializedName("_id")
+    val id: String? = null
+)
+
+data class Post(
+    @SerializedName(value = "id", alternate = ["_id"])
+    val id: String = "",
+    val userId: String = "",
+    @SerializedName(value = "authorName", alternate = ["name"])
+    val authorName: String = "Homie",
+    val type: PostType = PostType.HELP,
+    val content: String = "",
+    val media: List<MediaAttachment> = emptyList(),
+    val hashtags: List<String> = emptyList(),
+    val pats: Int = 0,
+    val isPatted: Boolean = false,
+    val totalComments: Int = 0,
+    val isAnonymous: Boolean = false,
+    @SerializedName(value = "createdAt", alternate = ["postedTime"])
+    val createdAt: String = ""
+)
+
+data class PostListResponse(
+    val posts: List<Post> = emptyList(),
+    val page: Int = 1,
+    @SerializedName(value = "totalPages", alternate = ["pages"])
+    val totalPages: Int = 1
+)
+
+data class HashtagsResponse(
+    val hashtags: List<String> = emptyList()
+)
+
+data class CreatePostRequest(
+    val type: String,
+    val content: String,
+    val media: List<MediaAttachment> = emptyList(),
+    val hashtags: List<String> = emptyList(),
+    val isAnonymous: Boolean = false
+)
+
+data class UploadedFileDto(
+    val url: String? = null,
+    val path: String? = null,
+    val mimetype: String? = null,
+    val mime: String? = null,
+    val filename: String? = null
+)
+
+data class UploadMultipleResponse(
+    val files: List<UploadedFileDto> = emptyList()
+)
+
+data class Comment(
+    @SerializedName(value = "id", alternate = ["_id"])
+    val id: String = "",
+    val postId: String = "",
+    val userId: String = "",
+    val name: String = "Homie",
+    val content: String = "",
+    val parentCommentId: String? = null,
+    val pats: Int = 0,
+    val isPatted: Boolean = false,
+    val repliesCount: Int = 0,
+    val postedTime: String = ""
+)
+
+data class CommentListResponse(
+    val comments: List<Comment> = emptyList(),
+    val page: Int = 1,
+    val totalPages: Int = 1
+)
+
+data class CreateCommentRequest(
+    val postId: String,
+    val content: String,
+    val parentCommentId: String? = null
+)
