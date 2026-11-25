@@ -14,7 +14,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import com.airbnb.lottie.compose.LottieAnimation
 import com.airbnb.lottie.compose.LottieCompositionSpec
-import com.airbnb.lottie.compose.rememberLottieAnimatable
+import com.airbnb.lottie.compose.animateLottieCompositionAsState
 import com.airbnb.lottie.compose.rememberLottieComposition
 import com.homies.men.R
 import com.homies.men.data.local.TokenManager
@@ -48,18 +48,19 @@ fun SplashScreen(
     viewModel: SplashViewModel = hiltViewModel()
 ) {
     val composition by rememberLottieComposition(LottieCompositionSpec.RawRes(R.raw.homies))
-    val lottieAnimatable = rememberLottieAnimatable()
+    val progress by animateLottieCompositionAsState(
+        composition = composition,
+        iterations = 1,
+        speed = 1.2f,
+        isPlaying = true
+    )
 
-    // Play single Lottie animation from start to 100% completion, then navigate
-    LaunchedEffect(composition) {
-        val comp = composition ?: return@LaunchedEffect
-        lottieAnimatable.animate(
-            composition = comp,
-            iterations = 1,
-            speed = 1.2f
-        )
-        val route = viewModel.resolveStartRoute()
-        onNavigate(route)
+    // Navigates the exact frame progress reaches 100% completion
+    LaunchedEffect(progress) {
+        if (progress >= 1f) {
+            val route = viewModel.resolveStartRoute()
+            onNavigate(route)
+        }
     }
 
     Box(
@@ -68,13 +69,11 @@ fun SplashScreen(
             .background(Color(0xFF0A0A0A)),
         contentAlignment = Alignment.Center
     ) {
-        if (composition != null) {
-            LottieAnimation(
-                composition = composition,
-                progress = { lottieAnimatable.progress },
-                contentScale = ContentScale.Fit,
-                modifier = Modifier.fillMaxSize()
-            )
-        }
+        LottieAnimation(
+            composition = composition,
+            progress = { progress },
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize()
+        )
     }
 }

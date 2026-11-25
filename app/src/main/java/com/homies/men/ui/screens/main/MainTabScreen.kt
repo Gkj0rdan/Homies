@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -165,82 +166,88 @@ fun MainTabScreen(
             }
         }
 
-        Surface(
-            color = HomiesBlackSurface,
-            shape = RoundedCornerShape(topStart = 25.dp, topEnd = 25.dp),
+        Box(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
-                .height(65.dp + navBottomPadding)
         ) {
-            Row(
+            // 1. Bottom Surface Panel
+            Surface(
+                color = HomiesBlackSurface,
+                shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+                shadowElevation = 12.dp,
                 modifier = Modifier
-                    .fillMaxSize()
-                    .padding(bottom = navBottomPadding)
-                    .padding(horizontal = 12.dp),
-                horizontalArrangement = Arrangement.SpaceAround,
-                verticalAlignment = Alignment.CenterVertically
+                    .fillMaxWidth()
+                    .height(65.dp + navBottomPadding)
             ) {
-                TabIcon(
-                    activeDrawableRes = R.drawable.ic_tab_group,
-                    inactiveDrawableRes = R.drawable.ic_tab_group_inactive,
-                    selected = activeTab == DashboardTab.Social,
-                    onClick = { activeTab = DashboardTab.Social }
-                )
-                TabIcon(
-                    activeDrawableRes = R.drawable.ic_tab_book,
-                    inactiveDrawableRes = R.drawable.ic_tab_book_inactive,
-                    selected = activeTab == DashboardTab.Stories,
-                    onClick = { activeTab = DashboardTab.Stories }
-                )
-
-                // Center Floating HelpList Button
-                Box(
+                Row(
                     modifier = Modifier
-                        .offset(y = (-24).dp)
-                        .size(74.dp)
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null
-                        ) {
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            activeTab = DashboardTab.HelpList
-                        },
-                    contentAlignment = Alignment.Center
+                        .fillMaxSize()
+                        .padding(bottom = navBottomPadding)
+                        .padding(horizontal = 20.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(68.dp)
-                            .shadow(5.dp, CircleShape)
-                            .clip(CircleShape)
-                            .background(HomiesBlackInner)
-                            .border(3.dp, HomiesBorderRing, CircleShape),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        val isHelpSelected = activeTab == DashboardTab.HelpList
-                        Icon(
-                            painter = painterResource(
-                                id = if (isHelpSelected) R.drawable.ic_tab_hands else R.drawable.ic_tab_hands_inactive
-                            ),
-                            contentDescription = "Seek Help",
-                            tint = if (isHelpSelected) HomiesPrimary else Color.Unspecified,
-                            modifier = Modifier.size(if (isHelpSelected) 35.dp else 24.dp)
-                        )
-                    }
-                }
+                    TabIcon(
+                        activeDrawableRes = R.drawable.ic_tab_group,
+                        inactiveDrawableRes = R.drawable.ic_tab_group_inactive,
+                        selected = activeTab == DashboardTab.Social,
+                        onClick = { activeTab = DashboardTab.Social }
+                    )
+                    TabIcon(
+                        activeDrawableRes = R.drawable.ic_tab_book,
+                        inactiveDrawableRes = R.drawable.ic_tab_book_inactive,
+                        selected = activeTab == DashboardTab.Stories,
+                        onClick = { activeTab = DashboardTab.Stories }
+                    )
 
-                TabIcon(
-                    activeDrawableRes = R.drawable.ic_tab_user,
-                    inactiveDrawableRes = R.drawable.ic_tab_user_inactive,
-                    selected = activeTab == DashboardTab.Profile,
-                    onClick = { activeTab = DashboardTab.Profile }
-                )
-                TabIcon(
-                    activeDrawableRes = R.drawable.ic_tab_chat,
-                    inactiveDrawableRes = R.drawable.ic_tab_chat_inactive,
-                    selected = activeTab == DashboardTab.ExpertPanel,
-                    onClick = { activeTab = DashboardTab.ExpertPanel }
-                )
+                    // Spacer placeholder for elevated center floating button
+                    Spacer(modifier = Modifier.size(56.dp))
+
+                    TabIcon(
+                        activeDrawableRes = R.drawable.ic_tab_user,
+                        inactiveDrawableRes = R.drawable.ic_tab_user_inactive,
+                        selected = activeTab == DashboardTab.Profile,
+                        onClick = { activeTab = DashboardTab.Profile }
+                    )
+                    TabIcon(
+                        activeDrawableRes = R.drawable.ic_tab_chat,
+                        inactiveDrawableRes = R.drawable.ic_tab_chat_inactive,
+                        selected = activeTab == DashboardTab.ExpertPanel,
+                        onClick = { activeTab = DashboardTab.ExpertPanel }
+                    )
+                }
+            }
+
+            // 2. Elevated Center Floating Button (Always on Top)
+            Surface(
+                shape = CircleShape,
+                color = HomiesBlackInner,
+                shadowElevation = 16.dp,
+                border = androidx.compose.foundation.BorderStroke(3.dp, HomiesBorderRing),
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .offset(y = (-20).dp)
+                    .size(66.dp)
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null
+                    ) {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        activeTab = DashboardTab.HelpList
+                    }
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    val isHelpSelected = activeTab == DashboardTab.HelpList
+                    Icon(
+                        painter = painterResource(
+                            id = if (isHelpSelected) R.drawable.ic_tab_hands else R.drawable.ic_tab_hands_inactive
+                        ),
+                        contentDescription = "Seek Help",
+                        tint = if (isHelpSelected) HomiesPrimary else Color.Unspecified,
+                        modifier = Modifier.size(if (isHelpSelected) 32.dp else 24.dp)
+                    )
+                }
             }
         }
     }
