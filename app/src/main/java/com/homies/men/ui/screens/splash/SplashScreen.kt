@@ -39,7 +39,7 @@ class SplashViewModel @Inject constructor(
 ) : ViewModel() {
 
     suspend fun resolveStartRoute(): String {
-        delay(1800L)
+        delay(3000L)
         val token = tokenManager.getToken()
         val user = tokenManager.getUser()
         return if (!token.isNullOrBlank() && user != null) {
