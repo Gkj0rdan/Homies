@@ -21,13 +21,13 @@ import androidx.lifecycle.ViewModel
 import com.airbnb.lottie.compose.LottieAnimation
 import com.airbnb.lottie.compose.LottieCompositionSpec
 import com.airbnb.lottie.compose.LottieConstants
+import com.airbnb.lottie.compose.animateLottieCompositionAsState
 import com.airbnb.lottie.compose.rememberLottieComposition
 import com.homies.men.R
 import com.homies.men.data.local.TokenManager
 import com.homies.men.data.remote.SocketManager
 import com.homies.men.ui.navigation.Screen
 import com.homies.men.ui.navigation.evaluateAuthRoute
-import com.homies.men.ui.theme.HomiesBlack
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.delay
 import javax.inject.Inject
@@ -57,6 +57,12 @@ fun SplashScreen(
     viewModel: SplashViewModel = hiltViewModel()
 ) {
     val composition by rememberLottieComposition(LottieCompositionSpec.RawRes(R.raw.homies))
+    val progress by animateLottieCompositionAsState(
+        composition = composition,
+        iterations = LottieConstants.IterateForever,
+        isPlaying = true
+    )
+
     var visible by remember { mutableStateOf(false) }
     val alpha by animateFloatAsState(
         targetValue = if (visible) 1f else 0f,
@@ -78,7 +84,7 @@ fun SplashScreen(
     ) {
         LottieAnimation(
             composition = composition,
-            iterations = LottieConstants.IterateForever,
+            progress = { progress },
             contentScale = ContentScale.Crop,
             modifier = Modifier
                 .fillMaxSize()
