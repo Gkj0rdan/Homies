@@ -80,7 +80,8 @@ fun MainTabScreen(
                 showCreatePost = true,
                 onCreatePost = { onCreatePost("Social") },
                 onPostClick = onPostDetails,
-                onUserProfileClick = onUserProfile
+                onUserProfileClick = onUserProfile,
+                onChargeWallet = onOpenWallet
             )
             DashboardTab.Stories -> FeedTabScreen(
                 title = "Stories",
@@ -88,7 +89,8 @@ fun MainTabScreen(
                 showCreatePost = true,
                 onCreatePost = { onCreatePost("Stories") },
                 onPostClick = onPostDetails,
-                onUserProfileClick = onUserProfile
+                onUserProfileClick = onUserProfile,
+                onChargeWallet = onOpenWallet
             )
             DashboardTab.HelpList -> FeedTabScreen(
                 title = "Let us know what you feel",
@@ -96,7 +98,8 @@ fun MainTabScreen(
                 showCreatePost = true,
                 onCreatePost = { onCreatePost("HelpList") },
                 onPostClick = onPostDetails,
-                onUserProfileClick = onUserProfile
+                onUserProfileClick = onUserProfile,
+                onChargeWallet = onOpenWallet
             )
             DashboardTab.Profile -> ProfileScreen(
                 onOpenCrisisHelp = onOpenCrisisHelp,

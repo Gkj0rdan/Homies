@@ -339,7 +339,14 @@ fun FeedTabScreen(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(title, color = HomiesWhite, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+            Text(
+                text = title,
+                color = HomiesWhite,
+                fontSize = 22.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.weight(1f, fill = false)
+            )
+            Spacer(modifier = Modifier.width(12.dp))
             if (showCreatePost) {
                 Surface(
                     color = HomiesPrimaryDark,
@@ -352,6 +359,8 @@ fun FeedTabScreen(
                         color = HomiesPrimaryAccentText,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        softWrap = false,
                         modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
                     )
                 }
@@ -914,7 +923,10 @@ fun ChargeWalletBannerCard(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
                 Text(
                     text = "💳 Charge Your Wallet",
                     color = HomiesWhite,
@@ -928,6 +940,8 @@ fun ChargeWalletBannerCard(
                 )
             }
 
+            Spacer(modifier = Modifier.width(12.dp))
+
             Surface(
                 color = HomiesPrimary,
                 shape = RoundedCornerShape(10.dp)
@@ -935,9 +949,11 @@ fun ChargeWalletBannerCard(
                 Text(
                     text = "Top Up",
                     color = HomiesWhite,
-                    fontSize = 12.sp,
+                    fontSize = 13.sp,
                     fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                    maxLines = 1,
+                    softWrap = false,
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
                 )
             }
         }
