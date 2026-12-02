@@ -1,5 +1,6 @@
 package com.homies.men.ui.components
 
+import android.view.SurfaceView
 import androidx.annotation.OptIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -41,6 +42,7 @@ fun FeedVideoPlayer(
     AndroidView(
         factory = { ctx ->
             PlayerView(ctx).apply {
+                (videoSurfaceView as? SurfaceView)?.setSecure(true)
                 player = exoPlayer
                 useController = false
             }

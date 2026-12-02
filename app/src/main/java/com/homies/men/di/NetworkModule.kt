@@ -2,6 +2,7 @@ package com.homies.men.di
 
 import com.google.gson.Gson
 import com.google.gson.GsonBuilder
+import com.homies.men.BuildConfig
 import com.homies.men.data.remote.AuthInterceptor
 import com.homies.men.data.remote.HomiesApiService
 import com.homies.men.data.remote.OfflineAwareApiService
@@ -20,7 +21,7 @@ import javax.inject.Singleton
 @InstallIn(SingletonComponent::class)
 object NetworkModule {
 
-    private const val BASE_URL = "https://api.homies.support/api/"
+    private val BASE_URL: String = BuildConfig.API_BASE_URL
 
     @Provides
     @Singleton

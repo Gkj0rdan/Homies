@@ -53,13 +53,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.SecureFlagPolicy
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.homies.men.data.local.TokenManager
 import com.homies.men.data.model.ConversationData
 import com.homies.men.data.model.ExpertUser
-import com.homies.men.data.model.LastMessageRef
 import com.homies.men.data.model.Post
 import com.homies.men.data.model.PostType
 import com.homies.men.data.model.User
@@ -164,17 +165,37 @@ class DashboardViewModel @Inject constructor(
     fun togglePat(postId: String) {
         viewModelScope.launch {
             try {
-                api.togglePostLike(postId)
+                val resp = api.togglePostLike(postId)
+                val toggle = resp.body()?.data
                 posts = posts.map { post ->
                     if (post.id == postId) {
-                        val nextPatted = !post.isPatted
-                        post.copy(
-                            isPatted = nextPatted,
-                            pats = if (nextPatted) post.pats + 1 else (post.pats - 1).coerceAtLeast(0)
-                        )
+                        val nextPatted = toggle?.liked ?: !post.isPatted
+                        val nextPats = toggle?.pats ?: if (nextPatted) post.pats + 1 else (post.pats - 1).coerceAtLeast(0)
+                        post.copy(isPatted = nextPatted, pats = nextPats)
                     } else post
                 }
             } catch (_: Exception) {
+            }
+        }
+    }
+
+    fun unlockStory(postId: String, type: PostType) {
+        viewModelScope.launch {
+            try {
+                val resp = api.unlockStory(postId)
+                if (resp.isSuccessful && resp.body()?.data?.isUnlocked == true) {
+                    toastManager.show("Story unlocked!", ToastType.Success)
+                    loadFeed(type, refresh = true)
+                } else {
+                    val msg = resp.body()?.message ?: if (resp.code() == 402) {
+                        "Insufficient wallet balance. Please top up your wallet."
+                    } else {
+                        "Unable to unlock story."
+                    }
+                    toastManager.show(msg, ToastType.Error)
+                }
+            } catch (e: Exception) {
+                toastManager.show(e.message ?: "Unable to unlock story.", ToastType.Error)
             }
         }
     }
@@ -192,33 +213,35 @@ class DashboardViewModel @Inject constructor(
             runCatching {
                 val expResp = api.getExperts(page = 1, limit = 10).body()?.data
                 val expList = expResp?.list.orEmpty()
-                expertTotalPages = expResp?.pageMeta?.pages ?: 1
+                expertTotalPages = expResp?.resolvedTotalPages ?: 1
                 experts = expList.sortedByDescending { it.isOnline }
             }
             socketManager.observeChatListEvents(
                 onChatUpdate = { json ->
-                    val convId = json.optString("convId")
-                    val lastMsgObj = json.optJSONObject("lastMessage")
-                    if (convId.isNotBlank() && lastMsgObj != null) {
-                        val updatedMsg = LastMessageRef(
-                            message = lastMsgObj.optString("message"),
-                            createdAt = lastMsgObj.optString("createdAt")
-                        )
+                    val convId = json.optString("conversationId").ifBlank { json.optString("convId") }
+                    val lastText = json.optString("text").ifBlank {
+                        json.optJSONObject("lastMessage")?.optString("message").orEmpty()
+                    }
+                    val lastAt = json.optString("createdAt").ifBlank {
+                        json.optJSONObject("lastMessage")?.optString("createdAt").orEmpty()
+                    }
+                    if (convId.isNotBlank() && lastText.isNotBlank()) {
                         val target = conversations.firstOrNull { it.id == convId }
                         if (target != null) {
-                            conversations = listOf(target.copy(lastMessage = updatedMsg)) +
+                            conversations = listOf(target.copy(lastMessage = lastText, lastMessageAt = lastAt)) +
                                 conversations.filterNot { it.id == convId }
                         }
                     }
                 },
                 onStatusChange = { json ->
-                    val userId = json.optString("userId")
-                    val status = json.optString("status")
+                    val userId = json.optString("expertId").ifBlank { json.optString("userId") }
+                    val status = json.optString("availability").ifBlank { json.optString("status") }
                     if (userId.isNotBlank() && status.isNotBlank()) {
                         experts = experts.map { if (it.id == userId) it.copy(status = status) else it }
                             .sortedByDescending { it.isOnline }
                         conversations = conversations.map { conv ->
                             when {
+                                conv.other?.id == userId -> conv.copy(other = conv.other.copy(status = status))
                                 conv.user?.id == userId -> conv.copy(user = conv.user.copy(status = status))
                                 conv.expert?.id == userId -> conv.copy(expert = conv.expert.copy(status = status))
                                 else -> conv
@@ -240,7 +263,7 @@ class DashboardViewModel @Inject constructor(
                 val more = resp?.list.orEmpty()
                 if (more.isNotEmpty()) {
                     expertPage = nextPage
-                    expertTotalPages = resp?.pageMeta?.pages ?: expertTotalPages
+                    expertTotalPages = resp?.resolvedTotalPages ?: expertTotalPages
                     experts = (experts + more).distinctBy { it.id }.sortedByDescending { it.isOnline }
                 }
             }
@@ -269,6 +292,10 @@ class DashboardViewModel @Inject constructor(
     fun loadProfile() {
         viewModelScope.launch {
             currentUser = tokenManager.getUser()
+            runCatching { api.getMe().body()?.data }.getOrNull()?.let { fresh ->
+                currentUser = fresh
+                tokenManager.updateUser(fresh)
+            }
         }
     }
 
@@ -294,9 +321,22 @@ fun FeedTabScreen(
     viewModel: DashboardViewModel = hiltViewModel()
 ) {
     val listState = rememberLazyListState()
+    var storyToUnlock by remember { mutableStateOf<Post?>(null) }
 
     LaunchedEffect(postType) {
         viewModel.loadFeed(postType)
+    }
+
+    storyToUnlock?.let { lockedPost ->
+        PaidStoryUnlockSheet(
+            storyTitle = lockedPost.title?.takeIf { it.isNotBlank() } ?: "Premium Story",
+            price = if (lockedPost.price > 0) lockedPost.price else 49.0,
+            onDismiss = { storyToUnlock = null },
+            onUnlock = {
+                storyToUnlock = null
+                viewModel.unlockStory(lockedPost.id, postType)
+            }
+        )
     }
 
     // Track post occupying >= 60% viewport visibility for video autoplay
@@ -400,7 +440,8 @@ fun FeedTabScreen(
                             isActive = activePostId == post.id,
                             onProfileClick = { onUserProfileClick(post.userId) },
                             onCommentClick = { onPostClick(post.id) },
-                            onPatClick = { viewModel.togglePat(post.id) }
+                            onPatClick = { viewModel.togglePat(post.id) },
+                            onUnlockClick = if (post.locked) { { storyToUnlock = post } } else null
                         )
                     }
                     if (viewModel.isLoadingMore) {
@@ -435,6 +476,7 @@ fun ChatListScreen(
     if (showEndedDialog) {
         AlertDialog(
             onDismissRequest = { showEndedDialog = false },
+            properties = DialogProperties(securePolicy = SecureFlagPolicy.SecureOn),
             containerColor = HomiesSurfaceGray,
             titleContentColor = HomiesWhite,
             textContentColor = HomiesGray2,
@@ -504,9 +546,14 @@ fun ChatListScreen(
                         if (index >= viewModel.experts.lastIndex) {
                             LaunchedEffect(viewModel.experts.size) { viewModel.loadMoreExperts() }
                         }
+                        val subtitle = expert.bio?.takeIf { it.isNotBlank() }
+                            ?: expert.qualifications.takeIf { it.isNotEmpty() }?.joinToString(", ")
+                            ?: expert.email
+                            ?: expert.profession
+                            ?: "Tap to start consultation"
                         ChatListItemRow(
                             name = expert.name.ifBlank { "Expert" },
-                            subText = expert.email ?: expert.profession ?: "No messages yet",
+                            subText = if (expert.fee > 0) "₹${expert.fee.toInt()} • $subtitle" else subtitle,
                             isOnline = expert.isOnline,
                             isCompleted = false,
                             onClick = { onOpenConversation("new", expert.name, expert.id, "Experts") }
@@ -532,11 +579,11 @@ fun ChatListScreen(
                         if (index >= viewModel.conversations.lastIndex) {
                             LaunchedEffect(viewModel.conversations.size) { viewModel.loadMoreConversations() }
                         }
-                        val isCompleted = conv.status == "completed"
+                        val isCompleted = conv.isClosed
                         val sub = if (isCompleted) {
                             "Conversation has ended, Please create new conversation."
                         } else {
-                            conv.lastMessage?.message?.takeIf { it.isNotBlank() } ?: "No messages yet"
+                            conv.lastMessage?.takeIf { it.isNotBlank() } ?: "No messages yet"
                         }
                         ChatListItemRow(
                             name = conv.displayTitle,
@@ -547,7 +594,7 @@ fun ChatListScreen(
                                 if (isCompleted) {
                                     showEndedDialog = true
                                 } else {
-                                    onOpenConversation(conv.id, conv.displayTitle, conv.expert?.id, "Conversations")
+                                    onOpenConversation(conv.id, conv.displayTitle, conv.participant?.id, "Conversations")
                                 }
                             }
                         )
@@ -826,6 +873,7 @@ fun PaidStoryUnlockSheet(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
+        properties = DialogProperties(securePolicy = SecureFlagPolicy.SecureOn),
         title = { Text("Unlock Premium Story", color = HomiesWhite, fontWeight = FontWeight.Bold) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -860,6 +908,7 @@ fun ExpertPaymentBottomSheet(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
+        properties = DialogProperties(securePolicy = SecureFlagPolicy.SecureOn),
         title = { Text("Consultation with $expertName", color = HomiesWhite, fontWeight = FontWeight.Bold) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {

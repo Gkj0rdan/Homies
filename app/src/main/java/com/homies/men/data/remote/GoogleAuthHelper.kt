@@ -35,6 +35,10 @@ object GoogleAuthHelper {
             ?: googleCred.displayName?.split(" ")?.firstOrNull()
             ?: "Homie"
 
-        GoogleProfileCache(email = email, firstName = firstName)
+        GoogleProfileCache(
+            email = email,
+            firstName = firstName,
+            idToken = googleCred.idToken
+        )
     }
 }

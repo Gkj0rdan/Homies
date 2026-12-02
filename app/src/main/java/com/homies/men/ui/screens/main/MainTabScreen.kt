@@ -87,7 +87,7 @@ fun MainTabScreen(
             DashboardTab.Stories -> FeedTabScreen(
                 title = "Stories",
                 postType = PostType.TRUE_EVENTS,
-                showCreatePost = true,
+                showCreatePost = false,
                 onCreatePost = { onCreatePost("Stories") },
                 onPostClick = onPostDetails,
                 onUserProfileClick = onUserProfile,

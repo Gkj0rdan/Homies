@@ -44,16 +44,16 @@ class PaymentRepositoryTest {
             {
               "success": true,
               "data": {
-                "id": "order_abc123",
-                "entity": "order",
+                "paymentId": "pay_1",
+                "orderId": "order_abc123",
                 "amount": 10000,
                 "currency": "INR",
-                "status": "created"
+                "keyId": "rzp_test_mock"
               }
             }
         """.trimIndent()
 
-        mockWebServer.enqueue(MockResponse().setBody(mockJsonResponse).setResponseCode(200))
+        mockWebServer.enqueue(MockResponse().setBody(mockJsonResponse).setResponseCode(201))
 
         val result = repository.createOrder(100.0)
         assertTrue(result.isSuccess)
@@ -66,9 +66,10 @@ class PaymentRepositoryTest {
             {
               "success": true,
               "data": {
-                "status": "SUCCESS",
-                "message": "Payment confirmed",
-                "walletBalance": 500.0
+                "status": "paid",
+                "credited": true,
+                "balance": 500.0,
+                "balancePaise": 50000
               }
             }
         """.trimIndent()
@@ -77,7 +78,7 @@ class PaymentRepositoryTest {
 
         val result = repository.verifyPayment("pay_1", "order_1", "sig_1")
         assertTrue(result.isSuccess)
-        assertEquals("SUCCESS", result.getOrNull()?.status)
+        assertEquals("paid", result.getOrNull()?.status)
         assertEquals(500.0, result.getOrNull()?.walletBalance ?: 0.0, 0.01)
     }
 }

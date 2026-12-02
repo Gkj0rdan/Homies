@@ -24,6 +24,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChatBubbleOutline
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -61,6 +62,7 @@ fun PostCard(
     onProfileClick: () -> Unit,
     onCommentClick: () -> Unit,
     onPatClick: () -> Unit,
+    onUnlockClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     var isExpanded by remember { mutableStateOf(false) }
@@ -73,7 +75,13 @@ fun PostCard(
         border = BorderStroke(1.dp, HomiesTagBorder),
         modifier = modifier
             .fillMaxWidth()
-            .clickable(onClick = onCommentClick)
+            .clickable {
+                if (post.locked && onUnlockClick != null) {
+                    onUnlockClick()
+                } else {
+                    onCommentClick()
+                }
+            }
     ) {
         Column(
             modifier = Modifier.padding(16.dp),
@@ -117,6 +125,14 @@ fun PostCard(
             }
 
             // Content
+            if (!post.title.isNullOrBlank()) {
+                Text(
+                    text = post.title,
+                    color = HomiesWhite,
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
             if (post.content.isNotBlank()) {
                 Column {
                     Text(
@@ -127,7 +143,7 @@ fun PostCard(
                         maxLines = if (isExpanded) Int.MAX_VALUE else 3,
                         overflow = TextOverflow.Ellipsis
                     )
-                    if (post.content.length > 100) {
+                    if (!post.locked && post.content.length > 100) {
                         Spacer(Modifier.height(4.dp))
                         Text(
                             text = if (isExpanded) "Show Less" else "Show More",
@@ -135,6 +151,37 @@ fun PostCard(
                             fontSize = 13.sp,
                             fontWeight = FontWeight.SemiBold,
                             modifier = Modifier.clickable { isExpanded = !isExpanded }
+                        )
+                    }
+                }
+            }
+
+            if (post.locked && onUnlockClick != null) {
+                Surface(
+                    color = HomiesPrimaryDark,
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(1.dp, HomiesPrimary),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable(onClick = onUnlockClick)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Lock,
+                            contentDescription = "Locked",
+                            tint = HomiesPrimary,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = "Unlock Full Story • ₹${post.price.toInt()}",
+                            color = HomiesWhite,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold
                         )
                     }
                 }

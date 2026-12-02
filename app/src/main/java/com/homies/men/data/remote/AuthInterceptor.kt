@@ -16,16 +16,11 @@ class AuthInterceptor @Inject constructor(
         val original = chain.request()
         val token = runBlocking { tokenManager.getToken() }
 
-        val request = if (!token.isNullOrBlank()) {
-            original.newBuilder()
-                .header("Authorization", "Bearer $token")
-                .header("Content-Type", "application/json")
-                .build()
-        } else {
-            original.newBuilder()
-                .header("Content-Type", "application/json")
-                .build()
+        val builder = original.newBuilder()
+        if (!token.isNullOrBlank()) {
+            builder.header("Authorization", "Bearer $token")
         }
+        val request = builder.build()
 
         return chain.proceed(request)
     }

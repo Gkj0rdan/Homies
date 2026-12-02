@@ -26,10 +26,25 @@ android {
         create("demo") {
             dimension = "environment"
             buildConfigField("Boolean", "OFFLINE_DEMO_DEFAULT", "true")
+            buildConfigField("String", "API_BASE_URL", "\"https://api.homies.support/api/\"")
+            buildConfigField("String", "SOCKET_BASE_URL", "\"https://api.homies.support\"")
+            buildConfigField("Boolean", "DEV_AUTH_BYPASS_TOKEN", "true")
         }
         create("live") {
             dimension = "environment"
             buildConfigField("Boolean", "OFFLINE_DEMO_DEFAULT", "false")
+            val apiBaseUrl = (project.findProperty("HOMIES_API_BASE_URL") as? String)
+                ?.trimEnd('/')
+                ?.let { if (it.endsWith("/api")) "$it/" else "$it/api/" }
+                ?: "http://10.0.2.2:4000/api/"
+            val socketBaseUrl = apiBaseUrl.removeSuffix("/api/").removeSuffix("/")
+            buildConfigField("String", "API_BASE_URL", "\"$apiBaseUrl\"")
+            buildConfigField("String", "SOCKET_BASE_URL", "\"$socketBaseUrl\"")
+            val devAuthBypass = (project.findProperty("HOMIES_DEV_AUTH_BYPASS") as? String)
+                ?.equals("false", ignoreCase = true)
+                ?.not()
+                ?: true
+            buildConfigField("Boolean", "DEV_AUTH_BYPASS_TOKEN", devAuthBypass.toString())
         }
     }
 

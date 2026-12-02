@@ -45,8 +45,8 @@ class HomiesApiServiceTest {
             {
               "success": true,
               "data": {
-                "userId": "user_123",
                 "balance": 1500.50,
+                "balancePaise": 150050,
                 "currency": "INR"
               }
             }
@@ -54,12 +54,14 @@ class HomiesApiServiceTest {
 
         mockWebServer.enqueue(MockResponse().setBody(mockJsonResponse).setResponseCode(200))
 
-        val response = apiService.getWalletBalance("user_123")
+        val response = apiService.getWalletBalance()
+        val recordedRequest = mockWebServer.takeRequest()
+        assertEquals("/wallet", recordedRequest.path)
         assertTrue(response.isSuccessful)
         val data = response.body()?.data
         assertNotNull(data)
-        assertEquals("user_123", data?.userId)
         assertEquals(1500.50, data?.balance ?: 0.0, 0.01)
+        assertEquals(150050L, data?.balancePaise)
     }
 
     @Test
@@ -68,24 +70,26 @@ class HomiesApiServiceTest {
             {
               "success": true,
               "data": {
-                "id": "order_999",
-                "entity": "order",
+                "paymentId": "pay_123",
+                "orderId": "order_999",
                 "amount": 50000,
                 "currency": "INR",
-                "status": "created"
+                "keyId": "rzp_test_mock"
               }
             }
         """.trimIndent()
 
-        mockWebServer.enqueue(MockResponse().setBody(mockJsonResponse).setResponseCode(200))
+        mockWebServer.enqueue(MockResponse().setBody(mockJsonResponse).setResponseCode(201))
 
-        val request = CreateOrderRequest(amount = 500.0, currency = "INR")
+        val request = CreateOrderRequest(amount = 500)
         val response = apiService.createRazorpayOrder(request)
 
         val recordedRequest = mockWebServer.takeRequest()
-        assertTrue(recordedRequest.body.readUtf8().contains("500.0"))
+        assertEquals("/wallet/topup/order", recordedRequest.path)
+        assertTrue(recordedRequest.body.readUtf8().contains("500"))
         assertTrue(response.isSuccessful)
         assertEquals("order_999", response.body()?.data?.id)
+        assertEquals("rzp_test_mock", response.body()?.data?.keyId)
     }
 
     @Test
@@ -93,10 +97,12 @@ class HomiesApiServiceTest {
         val mockJsonResponse = """
             {
               "success": true,
+              "message": "Wallet topped up",
               "data": {
-                "status": "SUCCESS",
-                "message": "Payment verified successfully",
-                "walletBalance": 2000.0
+                "status": "paid",
+                "credited": true,
+                "balance": 2000.0,
+                "balancePaise": 200000
               }
             }
         """.trimIndent()
@@ -111,9 +117,11 @@ class HomiesApiServiceTest {
         val response = apiService.verifyPayment(payload)
 
         val recordedRequest = mockWebServer.takeRequest()
+        assertEquals("/wallet/topup/verify", recordedRequest.path)
         assertTrue(recordedRequest.body.readUtf8().contains("pay_123"))
         assertTrue(response.isSuccessful)
-        assertEquals("SUCCESS", response.body()?.data?.status)
+        assertEquals("paid", response.body()?.data?.status)
+        assertEquals(2000.0, response.body()?.data?.walletBalance ?: 0.0, 0.01)
     }
 
     @Test

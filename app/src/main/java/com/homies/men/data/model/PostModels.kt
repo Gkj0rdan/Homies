@@ -5,6 +5,7 @@ import com.google.gson.annotations.SerializedName
 enum class PostType {
     HELP,
     SOCIAL,
+    @SerializedName(value = "STORIES", alternate = ["TRUE_EVENTS"])
     TRUE_EVENTS
 }
 
@@ -22,7 +23,9 @@ data class Post(
     val userId: String = "",
     @SerializedName(value = "authorName", alternate = ["name"])
     val authorName: String = "Homie",
+    val isMine: Boolean = false,
     val type: PostType = PostType.HELP,
+    val title: String? = null,
     val content: String = "",
     val media: List<MediaAttachment> = emptyList(),
     val hashtags: List<String> = emptyList(),
@@ -30,6 +33,9 @@ data class Post(
     val isPatted: Boolean = false,
     val totalComments: Int = 0,
     val isAnonymous: Boolean = false,
+    val isPaid: Boolean = false,
+    val price: Double = 0.0,
+    val locked: Boolean = false,
     @SerializedName(value = "createdAt", alternate = ["postedTime"])
     val createdAt: String = ""
 )
@@ -47,6 +53,7 @@ data class HashtagsResponse(
 
 data class CreatePostRequest(
     val type: String,
+    val title: String? = null,
     val content: String,
     val media: List<MediaAttachment> = emptyList(),
     val hashtags: List<String> = emptyList(),
@@ -71,6 +78,7 @@ data class Comment(
     val postId: String = "",
     val userId: String = "",
     val name: String = "Homie",
+    val isMine: Boolean = false,
     val content: String = "",
     val parentCommentId: String? = null,
     val pats: Int = 0,
@@ -89,4 +97,9 @@ data class CreateCommentRequest(
     val postId: String,
     val content: String,
     val parentCommentId: String? = null
+)
+
+data class ToggleLikeResponse(
+    val liked: Boolean = false,
+    val pats: Int = 0
 )

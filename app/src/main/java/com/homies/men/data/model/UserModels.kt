@@ -5,6 +5,7 @@ import com.google.gson.annotations.SerializedName
 data class ApiResponse<T>(
     val success: Boolean = false,
     val message: String? = null,
+    val code: String? = null,
     val data: T? = null
 )
 
@@ -16,6 +17,7 @@ data class UserData(
 data class User(
     @SerializedName(value = "id", alternate = ["_id"])
     val id: String = "",
+    @SerializedName(value = "firstName", alternate = ["name"])
     val name: String = "",
     val email: String = "",
     val dob: String? = null,
@@ -27,6 +29,8 @@ data class User(
     val profession: String? = null,
     val workTiming: String? = null,
     val typeOfWork: String? = null,
+    val profileImage: String? = null,
+    val role: String = "user",
     val helps: List<String> = emptyList(),
     val interests: List<String> = emptyList(),
     val isImageVerified: Boolean = false,
@@ -37,30 +41,41 @@ data class User(
 
 data class GoogleProfileCache(
     val email: String,
-    val firstName: String
+    val firstName: String,
+    val idToken: String? = null
 )
 
 data class LoginRequest(
-    val email: String,
-    val platform: String = "google"
-)
+    val idToken: String
+) {
+    companion object {
+        fun forDevEmail(email: String) = LoginRequest(idToken = "dev:${email.trim().lowercase()}")
+    }
+}
 
 data class RegisterRequest(
-    val email: String,
-    val platform: String = "google",
+    val idToken: String,
     val firstName: String,
-    val dob: String = "2008-03-11T06:35:00.000Z",
+    val dob: String? = null,
     val city: String,
     val state: String,
     val country: String,
     val mobileNumber: String,
     val profession: String,
-    val workTiming: String,
+    val workTiming: String? = null,
     val typeOfWork: String
 )
 
 data class UpdateProfileRequest(
-    val id: String,
+    val firstName: String? = null,
+    val dob: String? = null,
+    val city: String? = null,
+    val state: String? = null,
+    val country: String? = null,
+    val mobileNumber: String? = null,
+    val profession: String? = null,
+    val workTiming: String? = null,
+    val typeOfWork: String? = null,
     val helps: List<String>? = null,
     val interests: List<String>? = null
 )
@@ -101,9 +116,18 @@ data class InterestsResponse(
 data class ExpertUser(
     @SerializedName(value = "id", alternate = ["_id"])
     val id: String = "",
+    @SerializedName(value = "firstName", alternate = ["name"])
     val name: String = "",
     val email: String? = null,
+    val photo: String? = null,
+    val qualifications: List<String> = emptyList(),
+    val experience: String? = null,
+    val bio: String? = null,
+    val fee: Double = 0.0,
+    val feePaise: Long = 0L,
+    val includedInMembership: Boolean = false,
     val homiesId: String? = null,
+    @SerializedName(value = "availability", alternate = ["status"])
     val status: String = "offline",
     val profession: String? = null,
     val helps: List<String> = emptyList()

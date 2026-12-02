@@ -44,6 +44,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -55,6 +56,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -80,10 +82,13 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.SecureFlagPolicy
 import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.homies.men.BuildConfig
 import com.homies.men.R
 import com.homies.men.data.local.TokenManager
 import com.homies.men.data.model.GoogleProfileCache
@@ -148,11 +153,20 @@ class AuthViewModel @Inject constructor(
     var preselectedInterests by mutableStateOf<List<String>>(emptyList())
         private set
 
-    fun loginWithGoogleEmail(email: String, onSuccessRoute: (String) -> Unit) {
+    private fun resolveIdToken(email: String, googleIdToken: String?): String {
+        return if (!BuildConfig.DEV_AUTH_BYPASS_TOKEN && !googleIdToken.isNullOrBlank()) {
+            googleIdToken
+        } else {
+            "dev:${email.trim().lowercase()}"
+        }
+    }
+
+    fun loginWithGoogleProfile(cache: GoogleProfileCache, onSuccessRoute: (String) -> Unit) {
         viewModelScope.launch {
             isLoading = true
             try {
-                val resp = api.login(LoginRequest(email = email, platform = "google"))
+                val idToken = resolveIdToken(cache.email, cache.idToken)
+                val resp = api.login(LoginRequest(idToken = idToken))
                 val data = resp.body()?.data
                 if (resp.isSuccessful && resp.body()?.success == true && data != null) {
                     tokenManager.saveSession(data.token, data.user, isLoggedIn = false)
@@ -168,6 +182,10 @@ class AuthViewModel @Inject constructor(
                 isLoading = false
             }
         }
+    }
+
+    fun loginWithGoogleEmail(email: String, onSuccessRoute: (String) -> Unit) {
+        loginWithGoogleProfile(GoogleProfileCache(email = email, firstName = "Homie"), onSuccessRoute)
     }
 
     fun cacheGoogleProfileAndProceed(cache: GoogleProfileCache, onProceed: () -> Unit) {
@@ -196,9 +214,10 @@ class AuthViewModel @Inject constructor(
             isLoading = true
             try {
                 val cache = tokenManager.getGoogleProfileCache()
+                val email = cache?.email ?: "teamhomiesdev@mailinator.com"
+                val idToken = resolveIdToken(email, cache?.idToken)
                 val request = RegisterRequest(
-                    email = cache?.email ?: "teamhomiesdev@mailinator.com",
-                    platform = "google",
+                    idToken = idToken,
                     firstName = cache?.firstName ?: "Homie",
                     dob = "2008-03-11T06:35:00.000Z",
                     city = city,
@@ -298,9 +317,8 @@ class AuthViewModel @Inject constructor(
                 val options = api.getHelps().body()?.data?.helps?.map { it.help }.orEmpty()
                 helpsOptions = options
                 val cachedUser = tokenManager.getUser()
-                val freshHelps = cachedUser?.id?.takeIf { it.isNotBlank() }?.let { uid ->
-                    runCatching { api.getProfile(uid).body()?.data?.helps }.getOrNull()
-                } ?: cachedUser?.helps.orEmpty()
+                val freshHelps = runCatching { api.getMe().body()?.data?.helps }.getOrNull()
+                    ?: cachedUser?.helps.orEmpty()
                 preselectedHelps = options.filter { freshHelps.contains(it) }
             } catch (_: Exception) {
                 toastManager.show("Failed to load help categories", ToastType.Error)
@@ -317,9 +335,8 @@ class AuthViewModel @Inject constructor(
                 val options = api.getInterests().body()?.data?.interests?.map { it.interest }.orEmpty()
                 interestOptions = options
                 val cachedUser = tokenManager.getUser()
-                val freshInterests = cachedUser?.id?.takeIf { it.isNotBlank() }?.let { uid ->
-                    runCatching { api.getProfile(uid).body()?.data?.interests }.getOrNull()
-                } ?: cachedUser?.interests.orEmpty()
+                val freshInterests = runCatching { api.getMe().body()?.data?.interests }.getOrNull()
+                    ?: cachedUser?.interests.orEmpty()
                 preselectedInterests = options.filter { freshInterests.contains(it) }
             } catch (_: Exception) {
                 toastManager.show("Failed to load interests", ToastType.Error)
@@ -334,12 +351,12 @@ class AuthViewModel @Inject constructor(
             isLoading = true
             try {
                 val user = tokenManager.getUser() ?: return@launch
-                val resp = api.updateProfile(UpdateProfileRequest(id = user.id, helps = selected))
+                val resp = api.updateProfile(UpdateProfileRequest(helps = selected))
                 if (resp.isSuccessful) {
-                    tokenManager.updateUser(user.copy(helps = selected))
+                    tokenManager.updateUser(resp.body()?.data ?: user.copy(helps = selected))
                     onSuccess()
                 } else {
-                    toastManager.show("Failed to save helps", ToastType.Error)
+                    toastManager.show(resp.body()?.message ?: "Failed to save helps", ToastType.Error)
                 }
             } catch (e: Exception) {
                 toastManager.show(e.message ?: "Error saving helps", ToastType.Error)
@@ -354,12 +371,12 @@ class AuthViewModel @Inject constructor(
             isLoading = true
             try {
                 val user = tokenManager.getUser() ?: return@launch
-                val resp = api.updateProfile(UpdateProfileRequest(id = user.id, interests = selected))
+                val resp = api.updateProfile(UpdateProfileRequest(interests = selected))
                 if (resp.isSuccessful) {
-                    tokenManager.updateUser(user.copy(interests = selected))
+                    tokenManager.updateUser(resp.body()?.data ?: user.copy(interests = selected))
                     onSuccess()
                 } else {
-                    toastManager.show("Failed to save interests", ToastType.Error)
+                    toastManager.show(resp.body()?.message ?: "Failed to save interests", ToastType.Error)
                 }
             } catch (e: Exception) {
                 toastManager.show(e.message ?: "Error saving interests", ToastType.Error)
@@ -374,14 +391,11 @@ class AuthViewModel @Inject constructor(
             isLoading = true
             val cached = tokenManager.getUser()
             profileUser = cached
-            val userId = cached?.id
-            if (!userId.isNullOrBlank()) {
-                runCatching {
-                    api.getProfile(userId).body()?.data
-                }.getOrNull()?.let { freshUser ->
-                    profileUser = freshUser
-                    tokenManager.updateUser(freshUser)
-                }
+            runCatching {
+                api.getMe().body()?.data
+            }.getOrNull()?.let { freshUser ->
+                profileUser = freshUser
+                tokenManager.updateUser(freshUser)
             }
             isLoading = false
         }
@@ -405,6 +419,53 @@ fun LoginScreen(
     val scope = rememberCoroutineScope()
     val banners = listOf(R.drawable.guys_1, R.drawable.guys)
     val pagerState = rememberPagerState(pageCount = { banners.size })
+    var showDevLoginDialog by remember { mutableStateOf(false) }
+    var devEmailInput by remember { mutableStateOf("user1@test.com") }
+
+    if (showDevLoginDialog && BuildConfig.DEV_AUTH_BYPASS_TOKEN) {
+        AlertDialog(
+            onDismissRequest = { showDevLoginDialog = false },
+            properties = DialogProperties(securePolicy = SecureFlagPolicy.SecureOn),
+            containerColor = HomiesCardBackground,
+            title = { Text("Dev / Tester Login", color = HomiesWhite, fontWeight = FontWeight.Bold) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        "Enter a seeded or registered test email (e.g. user1@test.com, dr.ravi@test.com):",
+                        color = HomiesGray2,
+                        fontSize = 13.sp
+                    )
+                    OutlinedTextField(
+                        value = devEmailInput,
+                        onValueChange = { devEmailInput = it },
+                        singleLine = true,
+                        label = { Text("Email") },
+                        colors = homiesTextFieldColors(),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        val cleaned = devEmailInput.trim()
+                        if (cleaned.contains("@")) {
+                            showDevLoginDialog = false
+                            viewModel.loginWithGoogleEmail(cleaned, onNavigateRoute)
+                        }
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = HomiesPrimary)
+                ) {
+                    Text("Sign In", color = HomiesWhite)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDevLoginDialog = false }) {
+                    Text("Cancel", color = HomiesGray2)
+                }
+            }
+        )
+    }
 
     LaunchedEffect(Unit) {
         while (true) {
@@ -480,7 +541,7 @@ fun LoginScreen(
                             scope.launch {
                                 GoogleAuthHelper.signIn(context)
                                     .onSuccess { cache ->
-                                        viewModel.loginWithGoogleEmail(cache.email, onNavigateRoute)
+                                        viewModel.loginWithGoogleProfile(cache, onNavigateRoute)
                                     }
                                     .onFailure { err ->
                                         if (DemoModeConfig.isOfflineDemoEnabled) {
@@ -510,6 +571,18 @@ fun LoginScreen(
                             )
                             Spacer(Modifier.width(10.dp))
                             Text("Login", color = HomiesBlack, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                    if (BuildConfig.DEV_AUTH_BYPASS_TOKEN) {
+                        Spacer(Modifier.height(12.dp))
+                        OutlinedButton(
+                            onClick = { showDevLoginDialog = true },
+                            enabled = !viewModel.isLoading,
+                            border = BorderStroke(1.dp, HomiesPrimary),
+                            shape = RoundedCornerShape(20.dp),
+                            modifier = Modifier.fillMaxWidth().height(48.dp)
+                        ) {
+                            Text("Test Account Login (Dev)", color = HomiesPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                         }
                     }
                 }
@@ -543,6 +616,61 @@ fun RegisterScreen(
     val scope = rememberCoroutineScope()
     val banners = listOf(R.drawable.guys, R.drawable.guys)
     val pagerState = rememberPagerState(pageCount = { banners.size })
+    var showDevRegDialog by remember { mutableStateOf(false) }
+    var devRegEmail by remember { mutableStateOf("") }
+    var devRegName by remember { mutableStateOf("") }
+
+    if (showDevRegDialog && BuildConfig.DEV_AUTH_BYPASS_TOKEN) {
+        AlertDialog(
+            onDismissRequest = { showDevRegDialog = false },
+            properties = DialogProperties(securePolicy = SecureFlagPolicy.SecureOn),
+            containerColor = HomiesCardBackground,
+            title = { Text("Dev / Tester Register", color = HomiesWhite, fontWeight = FontWeight.Bold) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedTextField(
+                        value = devRegName,
+                        onValueChange = { devRegName = it },
+                        singleLine = true,
+                        label = { Text("First Name") },
+                        colors = homiesTextFieldColors(),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = devRegEmail,
+                        onValueChange = { devRegEmail = it },
+                        singleLine = true,
+                        label = { Text("Email") },
+                        colors = homiesTextFieldColors(),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        val cleanedEmail = devRegEmail.trim()
+                        val cleanedName = devRegName.trim().ifBlank { "Homie" }
+                        if (cleanedEmail.contains("@")) {
+                            showDevRegDialog = false
+                            viewModel.cacheGoogleProfileAndProceed(
+                                GoogleProfileCache(email = cleanedEmail, firstName = cleanedName),
+                                onNavigateBasicDetails
+                            )
+                        }
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = HomiesPrimary)
+                ) {
+                    Text("Continue", color = HomiesWhite)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDevRegDialog = false }) {
+                    Text("Cancel", color = HomiesGray2)
+                }
+            }
+        )
+    }
 
     LaunchedEffect(Unit) {
         while (true) {
@@ -646,6 +774,17 @@ fun RegisterScreen(
                         )
                         Spacer(Modifier.width(10.dp))
                         Text("Register", color = HomiesBlack, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    }
+                    if (BuildConfig.DEV_AUTH_BYPASS_TOKEN) {
+                        Spacer(Modifier.height(12.dp))
+                        OutlinedButton(
+                            onClick = { showDevRegDialog = true },
+                            border = BorderStroke(1.dp, HomiesPrimary),
+                            shape = RoundedCornerShape(20.dp),
+                            modifier = Modifier.fillMaxWidth().height(48.dp)
+                        ) {
+                            Text("Register with Test Email (Dev)", color = HomiesPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                        }
                     }
                 }
 
@@ -1066,75 +1205,23 @@ fun HelpSelectionScreen(
     onContinue: () -> Unit,
     viewModel: AuthViewModel = hiltViewModel()
 ) {
-    var selectedOption by remember { mutableStateOf("Just exploring") }
-    val options = remember {
-        listOf(
-            "Just exploring",
-            "Talk to an expert",
-            "Groups",
-            "Seek help",
-            "Feeling, want to feel better"
-        )
-    }
-
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(BlackSheetBg)
-            .statusBarsPadding()
-            .navigationBarsPadding()
-            .padding(24.dp),
-        verticalArrangement = Arrangement.SpaceBetween
-    ) {
-        Column {
-            Text("Why are you here?", color = HomiesWhite, fontSize = 26.sp, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.height(8.dp))
-            Text("Select your primary reason for joining Homies today.", color = HomiesGray2, fontSize = 14.sp)
-            Spacer(Modifier.height(28.dp))
-
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                options.forEach { option ->
-                    val isSelected = selectedOption == option
-                    Surface(
-                        color = if (isSelected) HomiesPrimaryDark else HomiesCardBackground,
-                        shape = RoundedCornerShape(16.dp),
-                        border = BorderStroke(1.dp, if (isSelected) HomiesPrimary else HomiesTagBorder),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { selectedOption = option }
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(18.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = if (isSelected) "● " else "○ ",
-                                color = if (isSelected) HomiesPrimary else HomiesGray2,
-                                fontSize = 16.sp,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Spacer(Modifier.width(8.dp))
-                            Text(
-                                text = option,
-                                color = if (isSelected) HomiesWhite else HomiesGray2,
-                                fontSize = 16.sp,
-                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
-                            )
-                        }
-                    }
-                }
-            }
-        }
-
-        Button(
-            onClick = { viewModel.saveHelps(listOf(selectedOption), onContinue) },
-            colors = ButtonDefaults.buttonColors(containerColor = HomiesPrimary),
-            shape = RoundedCornerShape(14.dp),
-            modifier = Modifier.fillMaxWidth().height(54.dp)
-        ) {
-            Text("Continue", color = HomiesWhite, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+    val selected = remember { mutableStateListOf<String>() }
+    LaunchedEffect(Unit) { viewModel.loadHelps() }
+    LaunchedEffect(viewModel.preselectedHelps) {
+        if (selected.isEmpty() && viewModel.preselectedHelps.isNotEmpty()) {
+            selected.addAll(viewModel.preselectedHelps)
         }
     }
+
+    SelectionTemplateScreen(
+        title = "What brings\nyou here?",
+        subtitle = "Select the areas where you want support or connection.",
+        options = viewModel.helpsOptions,
+        selected = selected,
+        isLoading = viewModel.isLoading,
+        onToggle = { item -> if (selected.contains(item)) selected.remove(item) else selected.add(item) },
+        onContinue = { viewModel.saveHelps(selected.toList(), onContinue) }
+    )
 }
 
 @Composable

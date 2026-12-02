@@ -27,8 +27,8 @@ class WalletViewModelTest {
     fun setUp() {
         Dispatchers.setMain(testDispatcher)
 
-        coEvery { repository.getWalletBalance(any()) } returns Result.success(
-            WalletBalanceResponse(userId = "user_1", balance = 750.0)
+        coEvery { repository.getWalletBalance() } returns Result.success(
+            WalletBalanceResponse(balance = 750.0, balancePaise = 75000L)
         )
         coEvery { repository.getWalletHistory(any(), any()) } returns Result.success(
             com.homies.men.data.model.WalletHistoryResponse(transactions = emptyList(), total = 0)

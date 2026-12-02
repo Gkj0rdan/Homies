@@ -14,9 +14,9 @@ import javax.inject.Singleton
 class PaymentRepository @Inject constructor(
     private val apiService: HomiesApiService
 ) {
-    suspend fun getWalletBalance(userId: String? = null): Result<WalletBalanceResponse> {
+    suspend fun getWalletBalance(): Result<WalletBalanceResponse> {
         return runCatching {
-            val response = apiService.getWalletBalance(userId)
+            val response = apiService.getWalletBalance()
             val body = response.body()
             if (response.isSuccessful && body?.data != null) {
                 body.data
@@ -26,7 +26,7 @@ class PaymentRepository @Inject constructor(
         }
     }
 
-    suspend fun getWalletHistory(page: Int = 1, limit: Int = 10): Result<WalletHistoryResponse> {
+    suspend fun getWalletHistory(page: Int = 1, limit: Int = 20): Result<WalletHistoryResponse> {
         return runCatching {
             val response = apiService.getWalletHistory(page, limit)
             val body = response.body()
@@ -40,7 +40,7 @@ class PaymentRepository @Inject constructor(
 
     suspend fun createOrder(amount: Double): Result<RazorpayOrderResponse> {
         return runCatching {
-            val response = apiService.createRazorpayOrder(CreateOrderRequest(amount = amount))
+            val response = apiService.createRazorpayOrder(CreateOrderRequest(amount = amount.toInt()))
             val body = response.body()
             if (response.isSuccessful && body?.data != null) {
                 body.data

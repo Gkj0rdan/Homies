@@ -76,6 +76,8 @@ import com.homies.men.data.model.CreateCommentRequest
 import com.homies.men.data.model.CreatePostRequest
 import com.homies.men.data.model.MediaAttachment
 import com.homies.men.data.model.Post
+import com.homies.men.data.model.SendMessageRequest
+import com.homies.men.data.model.StartConsultationRequest
 import com.homies.men.data.remote.DemoModeConfig
 import com.homies.men.data.remote.HomiesApiService
 import java.io.File
@@ -134,9 +136,24 @@ class ChatWindowViewModel @Inject constructor(
             currentUserName = user?.name ?: "Homie"
 
             val resolvedId = if (fromTab == "Experts" && !expertId.isNullOrBlank() && conversationId == "new") {
-                runCatching {
-                    api.createConversation(mapOf("expertId" to expertId)).body()?.data?.id
-                }.getOrNull() ?: conversationId
+                try {
+                    val resp = api.startConsultation(StartConsultationRequest(expertId = expertId))
+                    val convId = resp.body()?.data?.consultation?.conversationId
+                    if (resp.isSuccessful && !convId.isNullOrBlank()) {
+                        convId
+                    } else {
+                        val errMsg = resp.body()?.message ?: if (resp.code() == 402) {
+                            "Insufficient wallet balance. Please top up your wallet first."
+                        } else {
+                            "Unable to start consultation."
+                        }
+                        toastManager.show(errMsg, ToastType.Error)
+                        conversationId
+                    }
+                } catch (e: Exception) {
+                    toastManager.show(e.message ?: "Unable to start consultation.", ToastType.Error)
+                    conversationId
+                }
             } else {
                 conversationId
             }
@@ -144,7 +161,7 @@ class ChatWindowViewModel @Inject constructor(
             activeConversationId = resolvedId
             if (resolvedId.isNotBlank() && resolvedId != "new") {
                 runCatching {
-                    messages = api.getMessages(resolvedId).body()?.data.orEmpty()
+                    messages = api.getMessages(resolvedId).body()?.data?.messages.orEmpty()
                 }
                 socketManager.joinChat(resolvedId)
                 socketManager.observeIncomingMessages { json ->
@@ -153,7 +170,7 @@ class ChatWindowViewModel @Inject constructor(
                         if (msg.conversationId == activeConversationId) {
                             val exists = messages.any {
                                 (msg.id.isNotBlank() && it.id == msg.id) ||
-                                    (it.timestamp == msg.timestamp && it.message == msg.message)
+                                    ((it.createdAt ?: it.timestamp) == (msg.createdAt ?: msg.timestamp) && it.message == msg.message)
                             }
                             if (!exists) {
                                 messages = listOf(msg) + messages
@@ -168,27 +185,36 @@ class ChatWindowViewModel @Inject constructor(
 
     fun sendMessage(text: String, expertId: String?, title: String): Boolean {
         val trimmed = text.trim()
-        if (trimmed.isEmpty() || activeConversationId.isBlank()) return false
+        if (trimmed.isEmpty() || activeConversationId.isBlank() || activeConversationId == "new") return false
         if (ENABLE_CHAT_SESSION_TIMER_AND_FILTER && PROFANITY_REGEX.containsMatchIn(trimmed)) {
             toastManager.show("Warning: Please keep discussions respectful.", ToastType.Warning)
             return false
         }
 
-        val payload = JSONObject().apply {
-            put("convId", activeConversationId)
-            put("message", trimmed)
-            put("receiver_id", expertId.orEmpty())
-            put("sender_id", currentUserId)
-            put("sender_details", JSONObject().apply {
-                put("id", currentUserId)
-                put("name", currentUserName)
-            })
-            put("receiver_detail", JSONObject().apply {
-                put("id", expertId.orEmpty())
-                put("name", title)
-            })
+        val convId = activeConversationId
+        socketManager.sendMessage(
+            conversationId = convId,
+            text = trimmed,
+            senderId = currentUserId
+        ) { ok, _, errMsg ->
+            if (!ok) {
+                viewModelScope.launch {
+                    runCatching {
+                        val resp = api.sendMessageRest(convId, SendMessageRequest(text = trimmed))
+                        val sent = resp.body()?.data
+                        if (resp.isSuccessful && sent != null) {
+                            if (messages.none { it.id == sent.id }) {
+                                messages = listOf(sent) + messages
+                            }
+                        } else {
+                            toastManager.show(resp.body()?.message ?: errMsg ?: "Failed to send message", ToastType.Error)
+                        }
+                    }.onFailure {
+                        toastManager.show(errMsg ?: it.message ?: "Failed to send message", ToastType.Error)
+                    }
+                }
+            }
         }
-        socketManager.sendMessage(payload)
         return true
     }
 

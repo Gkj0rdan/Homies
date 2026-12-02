@@ -54,7 +54,7 @@ class HomiesParityUnitTest {
     fun fakeApi_servesExpectedRnContractPayloads() = runBlocking {
         val api = FakeHomiesApiService()
 
-        val login = api.login(LoginRequest("demo@homies.support", "password"))
+        val login = api.login(LoginRequest.forDevEmail("demo@homies.support"))
         assertTrue(login.isSuccessful)
         assertNotNull(login.body()?.data?.user)
 
@@ -119,7 +119,7 @@ class HomiesParityUnitTest {
         assertTrue((conversationsPage1?.totalPages ?: 0) >= 2)
 
         val allConversations = api.getConversations(page = 1, limit = 10).body()?.data?.conversations.orEmpty()
-        assertTrue(allConversations.any { it.status.equals("completed", ignoreCase = true) })
+        assertTrue(allConversations.any { it.isClosed })
     }
 
     @Test
@@ -127,8 +127,7 @@ class HomiesParityUnitTest {
         val api = FakeHomiesApiService()
         val reg = api.register(
             RegisterRequest(
-                email = "new@homies.support",
-                platform = "google",
+                idToken = "dev:new@homies.support",
                 firstName = "Aarav",
                 dob = "2000-01-01T00:00:00.000Z",
                 city = "Pune",
@@ -144,14 +143,13 @@ class HomiesParityUnitTest {
 
         val updated = api.updateProfile(
             UpdateProfileRequest(
-                id = "demo_user_001",
                 helps = listOf("Loneliness", "Anxiety"),
                 interests = listOf("Music", "Fitness")
             )
         )
         assertTrue(updated.isSuccessful)
 
-        val profile = api.getProfile("demo_user_001").body()?.data
+        val profile = api.getMe().body()?.data
         assertEquals(listOf("Loneliness", "Anxiety"), profile?.helps)
         assertEquals(listOf("Music", "Fitness"), profile?.interests)
     }
@@ -229,7 +227,7 @@ class HomiesParityUnitTest {
 
         val convs = api.getConversations(page = 1, limit = 10).body()?.data?.conversations.orEmpty()
         val updatedConv1 = convs.first { it.id == "conv_1" }
-        assertEquals(replyText, updatedConv1.lastMessage?.message)
+        assertEquals(replyText, updatedConv1.lastMessage)
 
         val updatedConv2 = convs.first { it.id == "conv_2" }
         assertTrue(updatedConv2.isOnline)
@@ -237,7 +235,7 @@ class HomiesParityUnitTest {
         val experts = api.getExperts(page = 1, limit = 10).body()?.data?.list.orEmpty()
         assertTrue(experts.first { it.id == "expert_2" }.isOnline)
 
-        val messages = api.getMessages("conv_1").body()?.data.orEmpty()
+        val messages = api.getMessages("conv_1").body()?.data?.messages.orEmpty()
         assertEquals(replyText, messages.first().message)
     }
 }

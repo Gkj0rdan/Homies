@@ -242,7 +242,7 @@ fun HomiesNavGraph() {
                         }
                         try {
                             val razorpay = Checkout()
-                            razorpay.setKeyID("rzp_test_HomiesDemoKey")
+                            razorpay.setKeyID(order.keyId?.takeIf { it.isNotBlank() } ?: "rzp_test_HomiesDemoKey")
                             val options = org.json.JSONObject().apply {
                                 put("name", "Homies")
                                 put("description", "Wallet Top-Up")
@@ -274,7 +274,7 @@ fun HomiesNavGraph() {
                         }
                         try {
                             val razorpay = Checkout()
-                            razorpay.setKeyID("rzp_test_HomiesDemoKey")
+                            razorpay.setKeyID(order.keyId?.takeIf { it.isNotBlank() } ?: "rzp_test_HomiesDemoKey")
                             val options = org.json.JSONObject().apply {
                                 put("name", "Homies Membership")
                                 put("description", "₹249 Monthly Subscription")

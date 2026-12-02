@@ -58,7 +58,7 @@ class HomiesRigorousRegressionTestSuite {
     // --- SCREEN 2 & WALLET REGRESSION TESTS ---
     @Test
     fun walletApi_returnsValidBalanceAndTransactionLedger() = runBlocking {
-        val balanceResp = fakeApi.getWalletBalance("demo_user")
+        val balanceResp = fakeApi.getWalletBalance()
         assertTrue(balanceResp.isSuccessful)
         assertEquals(1250.0, balanceResp.body()?.data?.balance ?: 0.0, 0.01)
 
@@ -66,22 +66,22 @@ class HomiesRigorousRegressionTestSuite {
         assertTrue(historyResp.isSuccessful)
         val transactions = historyResp.body()?.data?.transactions.orEmpty()
         assertTrue(transactions.isNotEmpty())
-        assertTrue(transactions.any { it.type == "CREDIT" })
-        assertTrue(transactions.any { it.type == "DEBIT" })
+        assertTrue(transactions.any { it.type.equals("credit", ignoreCase = true) })
+        assertTrue(transactions.any { it.type.equals("debit", ignoreCase = true) })
     }
 
     @Test
     fun walletViewModel_handlesPaymentVerificationAndRefreshesBalance() = runBlocking {
         val repository: PaymentRepository = mockk(relaxed = true)
-        coEvery { repository.getWalletBalance(any()) } returnsMany listOf(
-            Result.success(com.homies.men.data.model.WalletBalanceResponse("u1", 1000.0)),
-            Result.success(com.homies.men.data.model.WalletBalanceResponse("u1", 1500.0))
+        coEvery { repository.getWalletBalance() } returnsMany listOf(
+            Result.success(com.homies.men.data.model.WalletBalanceResponse(balance = 1000.0, balancePaise = 100000L)),
+            Result.success(com.homies.men.data.model.WalletBalanceResponse(balance = 1500.0, balancePaise = 150000L))
         )
         coEvery { repository.getWalletHistory(any(), any()) } returns Result.success(
-            com.homies.men.data.model.WalletHistoryResponse(emptyList(), 0)
+            com.homies.men.data.model.WalletHistoryResponse(transactions = emptyList(), total = 0)
         )
         coEvery { repository.verifyPayment(any(), any(), any()) } returns Result.success(
-            com.homies.men.data.model.PaymentVerificationResponse("SUCCESS", "Verified", 1500.0)
+            com.homies.men.data.model.PaymentVerificationResponse(status = "paid", credited = true, walletBalance = 1500.0)
         )
 
         val viewModel = WalletViewModel(repository)
@@ -124,7 +124,7 @@ class HomiesRigorousRegressionTestSuite {
     // --- SCREEN 5 & RAZORPAY ORDER CREATION REGRESSION TESTS ---
     @Test
     fun createRazorpayOrder_generatesOrderWithCorrectPaiseAmount() = runBlocking {
-        val response = fakeApi.createRazorpayOrder(CreateOrderRequest(amount = 249.0))
+        val response = fakeApi.createRazorpayOrder(CreateOrderRequest(amount = 249))
         assertTrue(response.isSuccessful)
         val order = response.body()?.data
         assertNotNull(order)
@@ -137,11 +137,11 @@ class HomiesRigorousRegressionTestSuite {
     fun walletViewModel_handlesRepositoryErrorGracefullyWithoutCrash() = runBlocking {
         val repository: PaymentRepository = mockk(relaxed = true)
         val errorMsg = "Network timeout error"
-        coEvery { repository.getWalletBalance(any()) } returns Result.failure<com.homies.men.data.model.WalletBalanceResponse>(
+        coEvery { repository.getWalletBalance() } returns Result.failure<com.homies.men.data.model.WalletBalanceResponse>(
             Exception(errorMsg)
         )
         coEvery { repository.getWalletHistory(any(), any()) } returns Result.success(
-            com.homies.men.data.model.WalletHistoryResponse(emptyList(), 0)
+            com.homies.men.data.model.WalletHistoryResponse(transactions = emptyList(), total = 0)
         )
 
         val viewModel = WalletViewModel(repository)

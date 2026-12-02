@@ -3,17 +3,16 @@ package com.homies.men.data.model
 import com.google.gson.annotations.SerializedName
 
 data class CreateOrderRequest(
-    @SerializedName("amount") val amount: Double,
-    @SerializedName("currency") val currency: String = "INR",
-    @SerializedName("notes") val notes: Map<String, String>? = null
+    @SerializedName("amount") val amount: Int
 )
 
 data class RazorpayOrderResponse(
-    @SerializedName("id") val id: String,
-    @SerializedName("entity") val entity: String = "order",
+    @SerializedName("paymentId") val paymentId: String? = null,
+    @SerializedName(value = "orderId", alternate = ["id"]) val id: String,
     @SerializedName("amount") val amount: Long,
     @SerializedName("currency") val currency: String = "INR",
-    @SerializedName("status") val status: String
+    @SerializedName("keyId") val keyId: String? = null,
+    @SerializedName("status") val status: String = "created"
 )
 
 data class PaymentVerificationRequest(
@@ -22,34 +21,48 @@ data class PaymentVerificationRequest(
     @SerializedName("razorpay_signature") val razorpaySignature: String
 )
 
+data class PaymentFailureRequest(
+    @SerializedName("razorpay_order_id") val razorpayOrderId: String,
+    @SerializedName("reason") val reason: String? = null
+)
+
 data class PaymentVerificationResponse(
-    @SerializedName("status") val status: String,
-    @SerializedName("message") val message: String,
-    @SerializedName("walletBalance") val walletBalance: Double? = null
+    @SerializedName("status") val status: String = "paid",
+    @SerializedName("credited") val credited: Boolean = false,
+    @SerializedName(value = "balance", alternate = ["walletBalance"]) val walletBalance: Double? = null,
+    @SerializedName("balancePaise") val balancePaise: Long? = null,
+    @SerializedName("message") val message: String? = null
 )
 
 data class WalletBalanceResponse(
-    @SerializedName("userId") val userId: String,
-    @SerializedName("balance") val balance: Double,
+    @SerializedName("balance") val balance: Double = 0.0,
+    @SerializedName("balancePaise") val balancePaise: Long = 0L,
     @SerializedName("currency") val currency: String = "INR"
 )
 
 data class WalletTransaction(
     @SerializedName("id") val id: String,
     @SerializedName("amount") val amount: Double,
-    @SerializedName("type") val type: String, // "CREDIT" or "DEBIT"
-    @SerializedName("description") val description: String,
-    @SerializedName("createdAt") val createdAt: String,
-    @SerializedName("status") val status: String
+    @SerializedName("balanceAfter") val balanceAfter: Double? = null,
+    @SerializedName("type") val type: String, // "credit" or "debit"
+    @SerializedName("reason") val reason: String? = null,
+    @SerializedName("description") val description: String = "",
+    @SerializedName("createdAt") val createdAt: String = "",
+    @SerializedName("status") val status: String = "SUCCESS"
 )
 
 data class WalletHistoryResponse(
-    @SerializedName("transactions") val transactions: List<WalletTransaction>,
-    @SerializedName("total") val total: Int
+    @SerializedName("transactions") val transactions: List<WalletTransaction> = emptyList(),
+    @SerializedName("page") val page: Int = 1,
+    @SerializedName("limit") val limit: Int = 20,
+    @SerializedName("total") val total: Int = 0,
+    @SerializedName("hasMore") val hasMore: Boolean = false
 )
 
 data class StoryUnlockResponse(
-    @SerializedName("storyId") val storyId: String,
-    @SerializedName("isUnlocked") val isUnlocked: Boolean,
-    @SerializedName("message") val message: String
+    @SerializedName(value = "unlocked", alternate = ["isUnlocked"]) val isUnlocked: Boolean = false,
+    @SerializedName("alreadyUnlocked") val alreadyUnlocked: Boolean = false,
+    @SerializedName("balance") val balance: Double? = null,
+    @SerializedName("storyId") val storyId: String? = null,
+    @SerializedName("message") val message: String? = null
 )
