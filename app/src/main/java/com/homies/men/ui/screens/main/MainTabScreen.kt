@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.homies.men.R
 import com.homies.men.data.model.PostType
+import com.homies.men.ui.screens.social.SocialScreen
 import com.homies.men.ui.theme.HomiesBlackSurface
 import com.homies.men.ui.theme.HomiesPrimary
 import com.homies.men.ui.theme.HomiesSurfaceGray
@@ -84,14 +85,12 @@ fun MainTabScreen(
 
     Box(modifier = Modifier.fillMaxSize()) {
         when (activeTab) {
-            DashboardTab.Social -> FeedTabScreen(
-                title = "Social",
-                postType = PostType.SOCIAL,
-                showCreatePost = true,
+            DashboardTab.Social -> SocialScreen(
                 onCreatePost = { onCreatePost("Social") },
                 onPostClick = onPostDetails,
                 onUserProfileClick = onUserProfile,
-                onChargeWallet = onOpenWallet
+                onOpenMyProfile = { activeTab = DashboardTab.Profile },
+                onLogoClick = { activeTab = DashboardTab.HelpList }
             )
             DashboardTab.Stories -> FeedTabScreen(
                 title = "Stories",

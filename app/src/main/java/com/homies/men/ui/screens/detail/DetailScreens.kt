@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -476,7 +477,13 @@ class PostDetailViewModel @Inject constructor(
         }
     }
 
-    fun createPost(type: String, content: String, hashtags: List<String>, onSuccess: () -> Unit) {
+    fun createPost(
+        type: String,
+        content: String,
+        hashtags: List<String>,
+        isAnonymous: Boolean = false,
+        onSuccess: () -> Unit
+    ) {
         viewModelScope.launch {
             isSubmitting = true
             try {
@@ -487,7 +494,8 @@ class PostDetailViewModel @Inject constructor(
                         type = postType,
                         content = content.trim(),
                         media = uploadedMedia.toList(),
-                        hashtags = cleanTags
+                        hashtags = cleanTags,
+                        isAnonymous = isAnonymous
                     )
                 )
                 if (resp.isSuccessful) {
@@ -596,6 +604,8 @@ fun CreatePostScreen(
 ) {
     val context = LocalContext.current
     var content by remember { mutableStateOf("") }
+    var isAnonymous by remember { mutableStateOf(false) }
+    var showPreviewDialog by remember { mutableStateOf(false) }
     val selectedHashtags = remember { mutableStateListOf<String>() }
 
     LaunchedEffect(Unit) { viewModel.loadHashtags() }
@@ -609,11 +619,70 @@ fun CreatePostScreen(
     }
 
     val hasValidContent = content.isNotBlank() || viewModel.uploadedMedia.isNotEmpty()
+    val navyBg = com.homies.men.ui.theme.HomiesNavyBg
+    val navyCard = com.homies.men.ui.theme.HomiesNavyCard
+    val navyBorder = com.homies.men.ui.theme.HomiesNavyBorder
+    val electricBlue = com.homies.men.ui.theme.HomiesElectricBlue
+    val cyan = com.homies.men.ui.theme.HomiesCyan
+    val softGrey = com.homies.men.ui.theme.HomiesSoftGrey
+
+    if (showPreviewDialog) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { showPreviewDialog = false },
+            containerColor = navyCard,
+            title = {
+                Text("Post Preview", color = HomiesWhite, fontWeight = FontWeight.Bold)
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        text = if (isAnonymous) "Anonymous Member • Just now" else "You • Just now",
+                        color = softGrey,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    if (content.isNotBlank()) {
+                        Text(text = content.trim(), color = HomiesWhite, fontSize = 15.sp, lineHeight = 21.sp)
+                    }
+                    if (viewModel.uploadedMedia.isNotEmpty()) {
+                        Text(
+                            text = "${viewModel.uploadedMedia.size} media attachment(s) ready",
+                            color = cyan,
+                            fontSize = 13.sp
+                        )
+                    }
+                    if (selectedHashtags.isNotEmpty()) {
+                        Text(
+                            text = selectedHashtags.joinToString(" ") { if (it.startsWith("#")) it else "#$it" },
+                            color = cyan,
+                            fontSize = 13.sp
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showPreviewDialog = false
+                        viewModel.createPost(from, content, selectedHashtags.toList(), isAnonymous, onBack)
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = electricBlue)
+                ) {
+                    Text("Post Now", color = HomiesWhite, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                androidx.compose.material3.TextButton(onClick = { showPreviewDialog = false }) {
+                    Text("Edit", color = softGrey)
+                }
+            }
+        )
+    }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(HomiesBlack)
+            .background(navyBg)
             .statusBarsPadding()
             .navigationBarsPadding()
             .padding(20.dp),
@@ -630,85 +699,188 @@ fun CreatePostScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("Cancel", color = HomiesGray2, modifier = Modifier.clickable(onClick = onBack))
-                Text("Create Post ($from)", color = HomiesWhite, fontWeight = FontWeight.Bold, fontSize = 18.sp)
-                Spacer(Modifier.padding(16.dp))
+                Text(
+                    text = "Cancel",
+                    color = softGrey,
+                    fontSize = 15.sp,
+                    modifier = Modifier.clickable(onClick = onBack)
+                )
+                Text(
+                    text = "Create Post",
+                    color = HomiesWhite,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 18.sp
+                )
+                Text(
+                    text = "Preview",
+                    color = if (hasValidContent) cyan else softGrey.copy(alpha = 0.4f),
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.clickable(enabled = hasValidContent) { showPreviewDialog = true }
+                )
             }
 
             OutlinedTextField(
                 value = content,
                 onValueChange = { content = it },
-                placeholder = { Text("Share what's on your mind...", color = HomiesGray2) },
+                placeholder = { Text("What's on your mind?", color = softGrey) },
                 minLines = 5,
+                shape = RoundedCornerShape(14.dp),
                 colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = HomiesPrimary,
-                    unfocusedBorderColor = HomiesGray4,
+                    focusedBorderColor = electricBlue,
+                    unfocusedBorderColor = navyBorder,
+                    focusedContainerColor = navyCard,
+                    unfocusedContainerColor = navyCard,
                     focusedTextColor = HomiesWhite,
-                    unfocusedTextColor = HomiesWhite
+                    unfocusedTextColor = HomiesWhite,
+                    cursorColor = electricBlue
                 ),
                 modifier = Modifier.fillMaxWidth()
             )
 
+            // Anonymous Posting Toggle
+            Surface(
+                color = navyCard,
+                shape = RoundedCornerShape(14.dp),
+                border = BorderStroke(1.dp, if (isAnonymous) electricBlue else navyBorder),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Post Anonymously",
+                            color = HomiesWhite,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Text(
+                            text = "Displays as Anonymous Member. Your identity stays private.",
+                            color = softGrey,
+                            fontSize = 12.sp
+                        )
+                    }
+                    androidx.compose.material3.Switch(
+                        checked = isAnonymous,
+                        onCheckedChange = { isAnonymous = it },
+                        colors = androidx.compose.material3.SwitchDefaults.colors(
+                            checkedThumbColor = HomiesWhite,
+                            checkedTrackColor = electricBlue,
+                            uncheckedThumbColor = softGrey,
+                            uncheckedTrackColor = navyBg
+                        )
+                    )
+                }
+            }
+
             // Attached Media Section (Max 5) - shown for SOCIAL flow, hidden for HELP flow
             if (!from.equals("HelpList", ignoreCase = true)) {
                 Text(
-                    "Attached Media (${viewModel.uploadedMedia.size}/5)",
-                    color = HomiesGray2,
+                    "Media (${viewModel.uploadedMedia.size}/5)",
+                    color = softGrey,
                     fontSize = 13.sp,
                     fontWeight = FontWeight.SemiBold
                 )
 
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    itemsIndexed(viewModel.uploadedMedia) { index, item ->
-                        Box(modifier = Modifier.size(92.dp)) {
-                            AsyncImage(
-                                model = item.uri,
-                                contentDescription = null,
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .clip(RoundedCornerShape(12.dp))
-                            )
-                            Box(
-                                modifier = Modifier
-                                    .align(Alignment.TopEnd)
-                                    .padding(4.dp)
-                                    .size(22.dp)
-                                    .clip(CircleShape)
-                                    .background(HomiesBlack.copy(alpha = 0.75f))
-                                    .clickable { viewModel.removeMediaAt(index) },
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(Icons.Default.Close, contentDescription = "Remove", tint = HomiesWhite, modifier = Modifier.size(14.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Surface(
+                        color = navyCard,
+                        shape = RoundedCornerShape(12.dp),
+                        border = BorderStroke(1.dp, navyBorder),
+                        modifier = Modifier
+                            .weight(1f)
+                            .clickable(enabled = !viewModel.isUploadingMedia && viewModel.uploadedMedia.size < 5) {
+                                mediaPicker.launch(
+                                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                                )
                             }
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(vertical = 12.dp),
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.AddPhotoAlternate,
+                                contentDescription = "Add Photo",
+                                tint = electricBlue,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text("Add Photo", color = HomiesWhite, fontSize = 14.sp, fontWeight = FontWeight.Medium)
                         }
                     }
 
-                    if (viewModel.uploadedMedia.size < 5) {
-                        item {
-                            Surface(
-                                color = HomiesCardBackground,
-                                shape = RoundedCornerShape(12.dp),
-                                border = BorderStroke(1.dp, HomiesTagBorder),
-                                modifier = Modifier
-                                    .size(92.dp)
-                                    .clickable(enabled = !viewModel.isUploadingMedia) {
-                                        mediaPicker.launch(
-                                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)
-                                        )
-                                    }
-                            ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    if (viewModel.isUploadingMedia) {
-                                        CircularProgressIndicator(color = HomiesPrimary, modifier = Modifier.size(24.dp))
-                                    } else {
-                                        Icon(
-                                            imageVector = Icons.Default.AddPhotoAlternate,
-                                            contentDescription = "Add Media",
-                                            tint = HomiesPrimary,
-                                            modifier = Modifier.size(28.dp)
-                                        )
-                                    }
+                    Surface(
+                        color = navyCard,
+                        shape = RoundedCornerShape(12.dp),
+                        border = BorderStroke(1.dp, navyBorder),
+                        modifier = Modifier
+                            .weight(1f)
+                            .clickable(enabled = !viewModel.isUploadingMedia && viewModel.uploadedMedia.size < 5) {
+                                mediaPicker.launch(
+                                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly)
+                                )
+                            }
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(vertical = 12.dp),
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.AddPhotoAlternate,
+                                contentDescription = "Add Video",
+                                tint = cyan,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text("Add Video", color = HomiesWhite, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                        }
+                    }
+                }
+
+                if (viewModel.isUploadingMedia) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        CircularProgressIndicator(color = electricBlue, modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                        Text("Uploading media...", color = softGrey, fontSize = 13.sp)
+                    }
+                }
+
+                if (viewModel.uploadedMedia.isNotEmpty()) {
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        itemsIndexed(viewModel.uploadedMedia) { index, item ->
+                            Box(modifier = Modifier.size(96.dp)) {
+                                AsyncImage(
+                                    model = item.uri,
+                                    contentDescription = null,
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .clip(RoundedCornerShape(12.dp))
+                                )
+                                Box(
+                                    modifier = Modifier
+                                        .align(Alignment.TopEnd)
+                                        .padding(4.dp)
+                                        .size(22.dp)
+                                        .clip(CircleShape)
+                                        .background(navyBg.copy(alpha = 0.8f))
+                                        .clickable { viewModel.removeMediaAt(index) },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(Icons.Default.Close, contentDescription = "Remove", tint = HomiesWhite, modifier = Modifier.size(14.dp))
                                 }
                             }
                         }
@@ -717,7 +889,7 @@ fun CreatePostScreen(
             }
 
             if (viewModel.availableHashtags.isNotEmpty()) {
-                Text("Hashtags", color = HomiesGray2, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                Text("Hashtags", color = softGrey, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -725,18 +897,18 @@ fun CreatePostScreen(
                     viewModel.availableHashtags.forEach { tag ->
                         val selected = selectedHashtags.contains(tag)
                         Surface(
-                            color = if (selected) HomiesPrimaryDark else HomiesCardBackground,
-                            shape = RoundedCornerShape(10.dp),
-                            border = BorderStroke(1.dp, if (selected) HomiesPrimary else HomiesTagBorder),
+                            color = if (selected) com.homies.men.ui.theme.HomiesHashtagBg else navyCard,
+                            shape = RoundedCornerShape(50),
+                            border = BorderStroke(1.dp, if (selected) electricBlue else navyBorder),
                             modifier = Modifier.clickable {
                                 if (selected) selectedHashtags.remove(tag) else selectedHashtags.add(tag)
                             }
                         ) {
                             Text(
                                 text = if (tag.startsWith("#")) tag else "#$tag",
-                                color = if (selected) HomiesWhite else HomiesGray2,
+                                color = if (selected) cyan else softGrey,
                                 fontSize = 13.sp,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp)
                             )
                         }
                     }
@@ -744,14 +916,21 @@ fun CreatePostScreen(
             }
         }
 
+        Spacer(Modifier.height(12.dp))
+
         Button(
-            onClick = { viewModel.createPost(from, content, selectedHashtags.toList(), onBack) },
+            onClick = { viewModel.createPost(from, content, selectedHashtags.toList(), isAnonymous, onBack) },
             enabled = hasValidContent && !viewModel.isSubmitting && !viewModel.isUploadingMedia,
-            colors = ButtonDefaults.buttonColors(containerColor = HomiesPrimary),
-            shape = RoundedCornerShape(14.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = electricBlue),
+            shape = RoundedCornerShape(50),
             modifier = Modifier.fillMaxWidth().height(54.dp)
         ) {
-            Text(if (viewModel.isSubmitting) "Posting..." else "Publish Post", color = HomiesWhite, fontWeight = FontWeight.SemiBold)
+            Text(
+                text = if (viewModel.isSubmitting) "Posting..." else "Post",
+                color = HomiesWhite,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Bold
+            )
         }
     }
 }

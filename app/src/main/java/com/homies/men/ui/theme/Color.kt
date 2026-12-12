@@ -26,3 +26,12 @@ val HomiesError = Color(0xFFFF4D4F)           // Sharp Red Text & Alerts
 val HomiesWarning = Color(0xFFFFC107)         // Warning Amber
 val HomiesLogoutBorder = Color(0xFF4A1D20)    // Logout Button Border
 val HomiesLogoutBg = Color(0xFF2A1415)        // Logout Button Background
+
+// Redesigned Navy Design System (Social & Modern Screens)
+val HomiesNavyBg = Color(0xFF061426)          // Primary deep navy background
+val HomiesNavyCard = Color(0xFF0D2035)        // Card surface navy
+val HomiesElectricBlue = Color(0xFF079BFA)    // Primary electric blue accent
+val HomiesCyan = Color(0xFF16C9E8)            // Secondary cyan accent
+val HomiesSoftGrey = Color(0xFFAAB7C7)        // Secondary soft grey text
+val HomiesNavyBorder = Color(0xFF203A55)      // Subtle blue-grey border
+val HomiesHashtagBg = Color(0xFF102A45)       // Hashtag pill background

@@ -94,18 +94,32 @@ class FakeHomiesApiService : HomiesApiService {
         Post(
             id = "post_social_1",
             userId = "user_102",
-            authorName = "rahul_k",
+            authorName = "Raghav K.",
+            isAuthorVerified = true,
             type = PostType.SOCIAL,
-            content = "Morning 5K done before work. Small wins build momentum! Keep showing up for yourself every single day.",
+            content = "Morning 5K done before work. Small wins build momentum! Keep showing up for yourself every single day — consistency beats intensity when you're rebuilding habits.",
             media = listOf(
                 MediaAttachment(type = "image", uri = "android.resource://com.homies.men/drawable/guys"),
                 MediaAttachment(type = "image", uri = "android.resource://com.homies.men/drawable/guys_1")
             ),
-            hashtags = listOf("Fitness", "Routine"),
+            hashtags = listOf("Fitness", "MentalHealth", "Discipline"),
             pats = 28,
             isPatted = true,
             totalComments = 1,
-            createdAt = "2026-11-12T07:15:00.000Z"
+            createdAt = "2026-12-12T18:20:00.000Z"
+        ),
+        Post(
+            id = "post_social_anon_1",
+            userId = "user_105",
+            authorName = "Anonymous Member",
+            isAnonymous = true,
+            type = PostType.SOCIAL,
+            content = "It's been 6 months since my divorce. The first few months were tough, but talking openly here and sticking to a morning routine helped me slowly get back on my feet.",
+            hashtags = listOf("Relationships", "Healing", "MenKiBaat"),
+            pats = 64,
+            isPatted = false,
+            totalComments = 12,
+            createdAt = "2026-12-12T17:32:00.000Z"
         ),
         Post(
             id = "post_events_1",
@@ -327,14 +341,16 @@ class FakeHomiesApiService : HomiesApiService {
         val created = Post(
             id = "post_${System.currentTimeMillis()}",
             userId = demoUser.id,
-            authorName = if (payload.isAnonymous) "Anonymous" else demoUser.name,
+            authorName = if (payload.isAnonymous) "Anonymous Member" else demoUser.name,
+            isMine = true,
+            isAuthorVerified = !payload.isAnonymous && demoUser.isProfileVerified,
             type = resolvedType,
             title = payload.title,
             content = payload.content,
             media = payload.media,
             hashtags = payload.hashtags,
             isAnonymous = payload.isAnonymous,
-            createdAt = "2026-11-13T10:00:00.000Z"
+            createdAt = "2026-12-12T22:30:00.000Z"
         )
         demoPosts.add(0, created)
         return Response.success(ApiResponse(success = true, data = created))
@@ -345,8 +361,18 @@ class FakeHomiesApiService : HomiesApiService {
         return Response.success(ApiResponse(success = true, message = "Post deleted"))
     }
 
-    override suspend fun togglePostLike(postId: String): Response<ApiResponse<ToggleLikeResponse>> =
-        Response.success(ApiResponse(success = true, data = ToggleLikeResponse(liked = true, pats = 1)))
+    override suspend fun togglePostLike(postId: String): Response<ApiResponse<ToggleLikeResponse>> {
+        val idx = demoPosts.indexOfFirst { it.id == postId }
+        return if (idx >= 0) {
+            val current = demoPosts[idx]
+            val nextLiked = !current.isPatted
+            val nextPats = if (nextLiked) current.pats + 1 else (current.pats - 1).coerceAtLeast(0)
+            demoPosts[idx] = current.copy(isPatted = nextLiked, pats = nextPats)
+            Response.success(ApiResponse(success = true, data = ToggleLikeResponse(liked = nextLiked, pats = nextPats)))
+        } else {
+            Response.success(ApiResponse(success = true, data = ToggleLikeResponse(liked = true, pats = 1)))
+        }
+    }
 
     private fun <T> paginate(items: List<T>, page: Int, limit: Int): Pair<List<T>, Int> {
         val safeLimit = limit.coerceAtLeast(1)

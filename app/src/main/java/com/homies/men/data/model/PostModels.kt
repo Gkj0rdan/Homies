@@ -14,7 +14,10 @@ data class MediaAttachment(
     @SerializedName(value = "uri", alternate = ["url"])
     val uri: String = "",
     @SerializedName("_id")
-    val id: String? = null
+    val id: String? = null,
+    val aspectRatio: Float? = null,
+    val durationSeconds: Int? = null,
+    val thumbnailUrl: String? = null
 )
 
 data class Post(
@@ -23,6 +26,8 @@ data class Post(
     val userId: String = "",
     @SerializedName(value = "authorName", alternate = ["name"])
     val authorName: String = "Homie",
+    val authorAvatar: String? = null,
+    val isAuthorVerified: Boolean = false,
     val isMine: Boolean = false,
     val type: PostType = PostType.HELP,
     val title: String? = null,
