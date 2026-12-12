@@ -1,6 +1,7 @@
 package com.homies.men.data.model
 
 import com.google.gson.annotations.SerializedName
+import com.homies.men.BuildConfig
 
 enum class PostType {
     HELP,
@@ -18,7 +19,26 @@ data class MediaAttachment(
     val aspectRatio: Float? = null,
     val durationSeconds: Int? = null,
     val thumbnailUrl: String? = null
-)
+) {
+    /**
+     * Resolves relative /uploads/... paths or stale *.trycloudflare.com tunnel URLs
+     * to the active backend base URL so images & videos always load cleanly.
+     */
+    val resolvedUri: String
+        get() {
+            val raw = uri.trim()
+            if (raw.isBlank()) return raw
+            val base = BuildConfig.SOCKET_BASE_URL.trimEnd('/')
+            return when {
+                raw.startsWith("/uploads/") -> "$base$raw"
+                raw.contains(".trycloudflare.com/uploads/") -> {
+                    val pathIdx = raw.indexOf("/uploads/")
+                    if (pathIdx >= 0) "$base${raw.substring(pathIdx)}" else raw
+                }
+                else -> raw
+            }
+        }
+}
 
 data class Post(
     @SerializedName(value = "id", alternate = ["_id"])

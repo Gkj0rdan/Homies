@@ -46,6 +46,7 @@ import androidx.compose.ui.unit.sp
 import com.homies.men.R
 import com.homies.men.data.model.PostType
 import com.homies.men.ui.screens.social.SocialScreen
+import com.homies.men.ui.screens.stories.StoriesHostScreen
 import com.homies.men.ui.theme.HomiesBlackSurface
 import com.homies.men.ui.theme.HomiesPrimary
 import com.homies.men.ui.theme.HomiesSurfaceGray
@@ -59,7 +60,7 @@ private val CenterFabGradientEnd = Color(0xFF0B84E8)
 
 private enum class DashboardTab {
     Social,
-    Stories,
+    Evolve,
     HelpList,
     Profile,
     ExpertPanel
@@ -92,14 +93,8 @@ fun MainTabScreen(
                 onOpenMyProfile = { activeTab = DashboardTab.Profile },
                 onLogoClick = { activeTab = DashboardTab.HelpList }
             )
-            DashboardTab.Stories -> FeedTabScreen(
-                title = "Stories",
-                postType = PostType.TRUE_EVENTS,
-                showCreatePost = false,
-                onCreatePost = { onCreatePost("Stories") },
-                onPostClick = onPostDetails,
-                onUserProfileClick = onUserProfile,
-                onChargeWallet = onOpenWallet
+            DashboardTab.Evolve -> StoriesHostScreen(
+                onLogoClick = { activeTab = DashboardTab.HelpList }
             )
             DashboardTab.HelpList -> FeedTabScreen(
                 title = "Let us know what you feel",
@@ -206,11 +201,11 @@ fun MainTabScreen(
                         modifier = Modifier.weight(1f)
                     )
                     BottomTabItem(
-                        label = "Stories",
+                        label = "Evolve",
                         activeDrawableRes = R.drawable.ic_tab_book,
                         inactiveDrawableRes = R.drawable.ic_tab_book_inactive,
-                        selected = activeTab == DashboardTab.Stories,
-                        onClick = { activeTab = DashboardTab.Stories },
+                        selected = activeTab == DashboardTab.Evolve,
+                        onClick = { activeTab = DashboardTab.Evolve },
                         modifier = Modifier.weight(1f)
                     )
 

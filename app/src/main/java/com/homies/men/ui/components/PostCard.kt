@@ -219,13 +219,13 @@ fun PostCard(
                         val item = post.media[index]
                         if (item.type.startsWith("video", ignoreCase = true)) {
                             FeedVideoPlayer(
-                                videoUrl = item.uri,
+                                videoUrl = item.resolvedUri,
                                 isPlaying = isActive && pagerState.currentPage == index,
                                 modifier = Modifier.fillMaxSize()
                             )
                         } else {
                             AsyncImage(
-                                model = item.uri,
+                                model = item.resolvedUri,
                                 contentDescription = null,
                                 contentScale = ContentScale.Crop,
                                 modifier = Modifier.fillMaxSize()

@@ -52,7 +52,7 @@ fun SubscriptionScreen(
 ) {
     val benefits = listOf(
         "4 Free Expert Consultations every month (Save over ₹1,200)",
-        "Full access to Premium Video Stories & Insights",
+        "Full access to Premium Evolve Videos & Insights",
         "Priority author alerts on Seek Help posts",
         "Exclusive access to Live Groups & Hosting sessions"
     )

@@ -102,6 +102,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.MultipartBody
+import okhttp3.RequestBody.Companion.asRequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONObject
 import javax.inject.Inject
@@ -436,16 +437,26 @@ class PostDetailViewModel @Inject constructor(
                     }
                     return@launch
                 }
-                val parts = uris.take(remaining).mapNotNull { uri ->
+                val tempFiles = mutableListOf<File>()
+                val parts = uris.take(remaining).mapIndexedNotNull { idx, uri ->
                     val mime = context.contentResolver.getType(uri) ?: "image/jpeg"
-                    val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
-                        ?: return@mapNotNull null
                     val ext = if (mime.startsWith("video/")) "mp4" else "jpg"
-                    val body = bytes.toRequestBody(mime.toMediaTypeOrNull())
-                    MultipartBody.Part.createFormData("files", "upload_${System.currentTimeMillis()}.$ext", body)
+                    val tempFile = File(context.cacheDir, "upload_${System.currentTimeMillis()}_$idx.$ext")
+                    val copied = context.contentResolver.openInputStream(uri)?.use { input ->
+                        tempFile.outputStream().use { output -> input.copyTo(output) }
+                        true
+                    } ?: false
+                    if (!copied) return@mapIndexedNotNull null
+                    tempFiles.add(tempFile)
+                    val body = tempFile.asRequestBody(mime.toMediaTypeOrNull())
+                    MultipartBody.Part.createFormData("files", tempFile.name, body)
                 }
 
-                val resp = api.uploadMediaFiles(parts)
+                val resp = try {
+                    api.uploadMediaFiles(parts)
+                } finally {
+                    tempFiles.forEach { runCatching { it.delete() } }
+                }
                 val files = resp.body()?.data?.files.orEmpty()
                 if (resp.isSuccessful && files.isNotEmpty()) {
                     files.forEach { file ->
@@ -461,7 +472,12 @@ class PostDetailViewModel @Inject constructor(
                         }
                     }
                 } else {
-                    toastManager.show("Unable to upload media files.", ToastType.Error)
+                    val errMsg = when (resp.code()) {
+                        401 -> "Session expired. Please log out and sign in again."
+                        413 -> "File is too large for upload."
+                        else -> resp.body()?.message ?: "Unable to upload media files (${resp.code()})."
+                    }
+                    toastManager.show(errMsg, ToastType.Error)
                 }
             } catch (e: Exception) {
                 toastManager.show(e.message ?: "Media upload failed", ToastType.Error)
@@ -502,7 +518,12 @@ class PostDetailViewModel @Inject constructor(
                     toastManager.show("Post created successfully!", ToastType.Success)
                     onSuccess()
                 } else {
-                    toastManager.show(resp.body()?.message ?: "Failed to create post", ToastType.Error)
+                    val serverMsg = runCatching {
+                        val raw = resp.errorBody()?.string()
+                        if (!raw.isNullOrBlank()) org.json.JSONObject(raw).optString("message").takeIf { it.isNotBlank() }
+                        else null
+                    }.getOrNull()
+                    toastManager.show(serverMsg ?: resp.body()?.message ?: "Failed to create post", ToastType.Error)
                 }
             } catch (e: Exception) {
                 toastManager.show(e.message ?: "Error creating post", ToastType.Error)
@@ -863,7 +884,7 @@ fun CreatePostScreen(
                         itemsIndexed(viewModel.uploadedMedia) { index, item ->
                             Box(modifier = Modifier.size(96.dp)) {
                                 AsyncImage(
-                                    model = item.uri,
+                                    model = item.resolvedUri,
                                     contentDescription = null,
                                     contentScale = ContentScale.Crop,
                                     modifier = Modifier

@@ -978,7 +978,7 @@ fun ChargeWalletBannerCard(
                     fontWeight = FontWeight.Bold
                 )
                 Text(
-                    text = "Top up balance for instant expert chats & stories",
+                    text = "Top up balance for instant expert chats & Evolve",
                     color = HomiesGray2,
                     fontSize = 12.sp
                 )

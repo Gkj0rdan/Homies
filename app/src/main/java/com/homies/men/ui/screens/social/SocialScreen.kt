@@ -71,8 +71,12 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -275,9 +279,27 @@ fun SocialScreen(
     var reportTargetPostId by remember { mutableStateOf<String?>(null) }
     var lightboxMedia by remember { mutableStateOf<Pair<List<MediaAttachment>, Int>?>(null) }
 
+    val lifecycleOwner = LocalLifecycleOwner.current
+
+    var hasLoadedInitially by remember { mutableStateOf(false) }
+
     LaunchedEffect(Unit) {
         viewModel.loadCurrentUser()
         viewModel.loadFeed()
+        hasLoadedInitially = true
+    }
+
+    // Auto-refresh when returning from CreatePostScreen or resuming the app
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME && hasLoadedInitially) {
+                viewModel.loadFeed(refresh = true)
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+        }
     }
 
     // Filter out hidden posts and apply optional search query
@@ -1197,7 +1219,7 @@ private fun SocialPostMediaSection(
         val item = media.first()
         if (item.type.startsWith("video", ignoreCase = true)) {
             FeedVideoPlayer(
-                videoUrl = item.uri,
+                videoUrl = item.resolvedUri,
                 isPlaying = isActive,
                 initialAspectRatio = item.aspectRatio,
                 durationHintSeconds = item.durationSeconds,
@@ -1213,7 +1235,7 @@ private fun SocialPostMediaSection(
                 contentAlignment = Alignment.Center
             ) {
                 AsyncImage(
-                    model = item.uri,
+                    model = item.resolvedUri,
                     contentDescription = "Post image",
                     contentScale = ContentScale.FillWidth,
                     modifier = Modifier
@@ -1233,7 +1255,7 @@ private fun SocialPostMediaSection(
                     val item = media[index]
                     if (item.type.startsWith("video", ignoreCase = true)) {
                         FeedVideoPlayer(
-                            videoUrl = item.uri,
+                            videoUrl = item.resolvedUri,
                             isPlaying = isActive && pagerState.currentPage == index,
                             initialAspectRatio = item.aspectRatio,
                             durationHintSeconds = item.durationSeconds,
@@ -1248,7 +1270,7 @@ private fun SocialPostMediaSection(
                             contentAlignment = Alignment.Center
                         ) {
                             AsyncImage(
-                                model = item.uri,
+                                model = item.resolvedUri,
                                 contentDescription = "Post image ${index + 1}",
                                 contentScale = ContentScale.Fit,
                                 modifier = Modifier
@@ -1331,7 +1353,7 @@ private fun ImageGalleryLightbox(
                     .navigationBarsPadding()
             ) { idx ->
                 AsyncImage(
-                    model = imagesOnly[idx].uri,
+                    model = imagesOnly[idx].resolvedUri,
                     contentDescription = "Full image ${idx + 1}",
                     contentScale = ContentScale.Fit,
                     modifier = Modifier.fillMaxSize()
