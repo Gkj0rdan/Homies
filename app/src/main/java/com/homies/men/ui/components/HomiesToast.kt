@@ -44,7 +44,7 @@ sealed class ToastType(
     val textColor: Color,
     val tagText: String
 ) {
-    data object Success : ToastType(Color(0xFF142414), HomiesPrimary, Color.White, "✓ SUCCESS")
+    data object Success : ToastType(Color(0xFF0C223A), HomiesPrimary, Color.White, "✓ SUCCESS")
     data object Error : ToastType(Color(0xFF2C1414), HomiesError, Color.White, "✕ ERROR")
     data object Warning : ToastType(Color(0xFF2C2414), HomiesWarning, Color.White, "⚠ WARNING")
 }

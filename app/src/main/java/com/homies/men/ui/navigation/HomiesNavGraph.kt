@@ -25,15 +25,18 @@ import com.homies.men.ui.screens.detail.CrisisHelpScreen
 import com.homies.men.ui.screens.detail.PostDetailsScreen
 import com.homies.men.ui.screens.detail.UserProfileScreen
 import com.homies.men.ui.screens.main.MainTabScreen
+import com.homies.men.ui.screens.onboarding.OnboardingScreen
 import com.homies.men.ui.screens.splash.SplashScreen
 
 @Composable
-fun HomiesNavGraph() {
+fun HomiesNavGraph(
+    startDestination: String = Screen.Splash.route
+) {
     val navController = rememberNavController()
 
     NavHost(
         navController = navController,
-        startDestination = Screen.Splash.route,
+        startDestination = startDestination,
         enterTransition = {
             slideInHorizontally(initialOffsetX = { it / 4 }, animationSpec = tween(240)) + fadeIn(tween(240))
         },
@@ -52,6 +55,16 @@ fun HomiesNavGraph() {
                 onNavigate = { target ->
                     navController.navigate(target) {
                         popUpTo(Screen.Splash.route) { inclusive = true }
+                    }
+                }
+            )
+        }
+
+        composable(Screen.Onboarding.route) {
+            OnboardingScreen(
+                onFinished = {
+                    navController.navigate(Screen.Login.route) {
+                        popUpTo(Screen.Onboarding.route) { inclusive = true }
                     }
                 }
             )
@@ -128,7 +141,10 @@ fun HomiesNavGraph() {
                     } else {
                         navController.navigate(Screen.UserIdGenerated.route)
                     }
-                }
+                },
+                onBack = if (navController.previousBackStackEntry != null) {
+                    { navController.popBackStack() }
+                } else null
             )
         }
 

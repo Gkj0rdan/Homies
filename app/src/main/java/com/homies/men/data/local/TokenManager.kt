@@ -29,10 +29,12 @@ class TokenManager @Inject constructor(
         val USER_JSON = stringPreferencesKey("user_json")
         val IS_LOGGED_IN = booleanPreferencesKey("is_logged_in")
         val GOOGLE_CACHE = stringPreferencesKey("google_profile_cache")
+        val ONBOARDING_COMPLETED = booleanPreferencesKey("onboarding_completed")
     }
 
     val tokenFlow: Flow<String?> = context.dataStore.data.map { it[Keys.TOKEN] }
     val isLoggedInFlow: Flow<Boolean> = context.dataStore.data.map { it[Keys.IS_LOGGED_IN] ?: false }
+    val onboardingCompletedFlow: Flow<Boolean> = context.dataStore.data.map { it[Keys.ONBOARDING_COMPLETED] ?: false }
     val userFlow: Flow<User?> = context.dataStore.data.map { prefs ->
         prefs[Keys.USER_JSON]?.let { runCatching { gson.fromJson(it, User::class.java) }.getOrNull() }
     }
@@ -40,6 +42,14 @@ class TokenManager @Inject constructor(
     suspend fun getToken(): String? = tokenFlow.first()
 
     suspend fun getUser(): User? = userFlow.first()
+
+    suspend fun isOnboardingCompleted(): Boolean = onboardingCompletedFlow.first()
+
+    suspend fun setOnboardingCompleted(completed: Boolean) {
+        context.dataStore.edit { prefs ->
+            prefs[Keys.ONBOARDING_COMPLETED] = completed
+        }
+    }
 
     suspend fun saveSession(token: String, user: User, isLoggedIn: Boolean = false) {
         context.dataStore.edit { prefs ->
@@ -73,6 +83,11 @@ class TokenManager @Inject constructor(
     }
 
     suspend fun clearSession() {
-        context.dataStore.edit { it.clear() }
+        context.dataStore.edit { prefs ->
+            prefs.remove(Keys.TOKEN)
+            prefs.remove(Keys.USER_JSON)
+            prefs.remove(Keys.IS_LOGGED_IN)
+            prefs.remove(Keys.GOOGLE_CACHE)
+        }
     }
 }

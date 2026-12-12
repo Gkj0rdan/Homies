@@ -248,12 +248,12 @@ class FakeHomiesApiService : HomiesApiService {
 
     override suspend fun getInterests(): Response<ApiResponse<InterestsResponse>> {
         val list = listOf(
-            InterestItem("i1", "Fitness"),
-            InterestItem("i2", "Tech"),
-            InterestItem("i3", "Music"),
-            InterestItem("i4", "Reading"),
-            InterestItem("i5", "Mindfulness"),
-            InterestItem("i6", "Finance")
+            InterestItem("i1", "Mental Health"),
+            InterestItem("i2", "Relationships"),
+            InterestItem("i3", "Career & Work"),
+            InterestItem("i4", "Money & Finance"),
+            InterestItem("i5", "Legal & Rights"),
+            InterestItem("i6", "Life & Personal Growth")
         )
         return Response.success(ApiResponse(success = true, data = InterestsResponse(interests = list)))
     }

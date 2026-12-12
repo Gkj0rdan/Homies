@@ -43,7 +43,16 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Phone
+import androidx.compose.material.icons.outlined.AccountBalanceWallet
+import androidx.compose.material.icons.outlined.Balance
+import androidx.compose.material.icons.outlined.Eco
+import androidx.compose.material.icons.outlined.FavoriteBorder
+import androidx.compose.material.icons.outlined.Interests
+import androidx.compose.material.icons.outlined.Psychology
+import androidx.compose.material.icons.outlined.WorkOutline
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -69,21 +78,24 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.DialogProperties
-import androidx.compose.ui.window.SecureFlagPolicy
 import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
@@ -102,10 +114,12 @@ import com.homies.men.data.remote.GoogleAuthHelper
 import com.homies.men.data.remote.HomiesApiService
 import com.homies.men.data.remote.SocketManager
 import com.homies.men.ui.components.CameraPreview
+import com.homies.men.ui.components.HomiesBrandMark
 import com.homies.men.ui.components.ToastManager
 import com.homies.men.ui.components.ToastType
 import com.homies.men.ui.components.captureBitmap
 import com.homies.men.ui.navigation.evaluateAuthRoute
+import com.homies.men.ui.screens.onboarding.HomiesGradientCtaButton
 import com.homies.men.ui.theme.HomiesBlack
 import com.homies.men.ui.theme.HomiesCardBackground
 import com.homies.men.ui.theme.HomiesGray1
@@ -151,6 +165,9 @@ class AuthViewModel @Inject constructor(
         private set
 
     var preselectedInterests by mutableStateOf<List<String>>(emptyList())
+        private set
+
+    var interestsLoadError by mutableStateOf<String?>(null)
         private set
 
     private fun resolveIdToken(email: String, googleIdToken: String?): String {
@@ -331,14 +348,22 @@ class AuthViewModel @Inject constructor(
     fun loadInterests() {
         viewModelScope.launch {
             isLoading = true
+            interestsLoadError = null
             try {
-                val options = api.getInterests().body()?.data?.interests?.map { it.interest }.orEmpty()
-                interestOptions = options
-                val cachedUser = tokenManager.getUser()
-                val freshInterests = runCatching { api.getMe().body()?.data?.interests }.getOrNull()
-                    ?: cachedUser?.interests.orEmpty()
-                preselectedInterests = options.filter { freshInterests.contains(it) }
-            } catch (_: Exception) {
+                val resp = api.getInterests()
+                val options = resp.body()?.data?.interests?.map { it.interest }.orEmpty()
+                if (resp.isSuccessful && options.isNotEmpty()) {
+                    interestOptions = options
+                    val cachedUser = tokenManager.getUser()
+                    val freshInterests = runCatching { api.getMe().body()?.data?.interests }.getOrNull()
+                        ?: cachedUser?.interests.orEmpty()
+                    preselectedInterests = options.filter { freshInterests.contains(it) }
+                } else {
+                    interestsLoadError = resp.body()?.message ?: "Failed to load categories"
+                    toastManager.show(interestsLoadError!!, ToastType.Error)
+                }
+            } catch (e: Exception) {
+                interestsLoadError = e.message ?: "Failed to load interests"
                 toastManager.show("Failed to load interests", ToastType.Error)
             } finally {
                 isLoading = false
@@ -409,6 +434,27 @@ class AuthViewModel @Inject constructor(
     }
 }
 
+private val AuthNavyTop = Color(0xFF040C1A)
+private val AuthNavyBottom = Color(0xFF081B38)
+private val AuthBrandBlue = Color(0xFF1AA7EC)
+private val AuthEmailButtonBg = Color(0xFF1C293D)
+private val AuthDividerColor = Color(0xFF283A54)
+private val AuthCardFill = Color(0xFF0A172B)
+private val AuthCardBorder = Color(0xFF1E3554)
+private val AuthCardSelectedFill = Color(0xFF0F2B4E)
+
+@Composable
+private fun HomiesBrandHeader(modifier: Modifier = Modifier) {
+    HomiesBrandMark(
+        modifier = modifier,
+        emblemSize = 56.dp,
+        titleFontSize = 30.sp,
+        regFontSize = 11.sp,
+        subtitleFontSize = 13.sp,
+        dividerWidth = 32.dp
+    )
+}
+
 @Composable
 fun LoginScreen(
     onNavigateRoute: (String) -> Unit,
@@ -417,22 +463,20 @@ fun LoginScreen(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val banners = listOf(R.drawable.guys_1, R.drawable.guys)
-    val pagerState = rememberPagerState(pageCount = { banners.size })
     var showDevLoginDialog by remember { mutableStateOf(false) }
+    var showTermsDialog by remember { mutableStateOf(false) }
     var devEmailInput by remember { mutableStateOf("user1@test.com") }
 
     if (showDevLoginDialog && BuildConfig.DEV_AUTH_BYPASS_TOKEN) {
         AlertDialog(
             onDismissRequest = { showDevLoginDialog = false },
-            properties = DialogProperties(securePolicy = SecureFlagPolicy.SecureOn),
-            containerColor = HomiesCardBackground,
-            title = { Text("Dev / Tester Login", color = HomiesWhite, fontWeight = FontWeight.Bold) },
+            containerColor = AuthCardFill,
+            title = { Text("Log in with Email (Dev)", color = HomiesWhite, fontWeight = FontWeight.Bold) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
                         "Enter a seeded or registered test email (e.g. user1@test.com, dr.ravi@test.com):",
-                        color = HomiesGray2,
+                        color = Color(0xFFB8C7DC),
                         fontSize = 13.sp
                     )
                     OutlinedTextField(
@@ -454,153 +498,280 @@ fun LoginScreen(
                             viewModel.loginWithGoogleEmail(cleaned, onNavigateRoute)
                         }
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = HomiesPrimary)
+                    colors = ButtonDefaults.buttonColors(containerColor = AuthBrandBlue)
                 ) {
                     Text("Sign In", color = HomiesWhite)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showDevLoginDialog = false }) {
-                    Text("Cancel", color = HomiesGray2)
+                    Text("Cancel", color = Color(0xFFB8C7DC))
                 }
             }
         )
     }
 
-    LaunchedEffect(Unit) {
-        while (true) {
-            delay(3000L)
-            pagerState.animateScrollToPage((pagerState.currentPage + 1) % banners.size)
-        }
+    if (showTermsDialog) {
+        AlertDialog(
+            onDismissRequest = { showTermsDialog = false },
+            containerColor = AuthCardFill,
+            title = { Text("Terms & Privacy Policy", color = HomiesWhite, fontWeight = FontWeight.Bold) },
+            text = {
+                Text(
+                    "By continuing to use Homies, you agree to our community guidelines, Terms of Service, and Privacy Policy. Your conversations and profile data are handled in accordance with our privacy standards.",
+                    color = Color(0xFFB8C7DC),
+                    fontSize = 14.sp,
+                    lineHeight = 20.sp
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { showTermsDialog = false }) {
+                    Text("Close", color = AuthBrandBlue, fontWeight = FontWeight.SemiBold)
+                }
+            }
+        )
     }
 
-    Column(modifier = Modifier.fillMaxSize().background(HomiesBlack)) {
-        Box(modifier = Modifier.fillMaxWidth().weight(0.48f)) {
-            HorizontalPager(state = pagerState, modifier = Modifier.fillMaxSize()) { page ->
-                Image(
-                    painter = painterResource(id = banners[page]),
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize()
-                )
-            }
-            Row(
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .padding(bottom = 42.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                repeat(banners.size) { idx ->
-                    val active = pagerState.currentPage == idx
-                    Box(
-                        modifier = Modifier
-                            .height(7.dp)
-                            .width(if (active) 28.dp else 8.dp)
-                            .clip(RoundedCornerShape(4.dp))
-                            .background(if (active) HomiesPrimary else HomiesGray1)
-                    )
-                }
-            }
-        }
-
-        Surface(
-            color = BlackSheetBg,
-            shape = RoundedCornerShape(topStart = 40.dp, topEnd = 40.dp),
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Brush.verticalGradient(listOf(AuthNavyTop, AuthNavyBottom)))
+    ) {
+        Column(
             modifier = Modifier
-                .fillMaxWidth()
-                .weight(0.55f)
-                .offset(y = (-30).dp)
+                .fillMaxSize()
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 28.dp, vertical = 24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.SpaceBetween
         ) {
             Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .navigationBarsPadding()
-                    .padding(horizontal = 28.dp)
-                    .padding(top = 42.dp, bottom = 20.dp),
-                verticalArrangement = Arrangement.SpaceBetween
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier.fillMaxWidth()
             ) {
-                Column {
-                    Text(
-                        text = "BREATH OUT...\nYOU ARE BACK IN A\nJUDGEMENT FREE\nZONE.",
-                        color = HomiesWhite,
-                        fontSize = 25.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        lineHeight = 35.sp,
-                        letterSpacing = 0.5.sp
-                    )
-                    Spacer(Modifier.height(18.dp))
-                    Text(
-                        text = "Sign in to access your personalized experience.",
-                        color = HomiesGray2,
-                        fontSize = 16.sp,
-                        lineHeight = 24.sp
-                    )
-                    Spacer(Modifier.height(36.dp))
-                    Button(
-                        onClick = {
-                            scope.launch {
-                                GoogleAuthHelper.signIn(context)
-                                    .onSuccess { cache ->
-                                        viewModel.loginWithGoogleProfile(cache, onNavigateRoute)
+                Spacer(Modifier.height(24.dp))
+                HomiesBrandHeader()
+                Spacer(Modifier.height(28.dp))
+                Text(
+                    text = "Sign Up or Log In",
+                    color = HomiesWhite,
+                    fontSize = 26.sp,
+                    fontWeight = FontWeight.Bold,
+                    textAlign = TextAlign.Center
+                )
+                Spacer(Modifier.height(32.dp))
+
+                // Continue with Google
+                Button(
+                    onClick = {
+                        scope.launch {
+                            GoogleAuthHelper.signIn(context)
+                                .onSuccess { cache ->
+                                    viewModel.loginWithGoogleProfile(cache, onNavigateRoute)
+                                }
+                                .onFailure { err ->
+                                    if (DemoModeConfig.isOfflineDemoEnabled) {
+                                        viewModel.loginWithGoogleEmail("demo@homies.support", onNavigateRoute)
+                                    } else {
+                                        viewModel.toastManager.show(
+                                            err.message ?: "Google Sign-In unavailable",
+                                            ToastType.Error
+                                        )
                                     }
-                                    .onFailure { err ->
-                                        if (DemoModeConfig.isOfflineDemoEnabled) {
-                                            viewModel.loginWithGoogleEmail("demo@homies.support", onNavigateRoute)
-                                        } else {
-                                            viewModel.toastManager.show(
-                                                err.message ?: "Google Sign-In unavailable",
-                                                ToastType.Error
-                                            )
-                                        }
-                                    }
-                            }
-                        },
-                        enabled = !viewModel.isLoading,
-                        colors = ButtonDefaults.buttonColors(containerColor = HomiesWhite),
-                        shape = RoundedCornerShape(20.dp),
-                        modifier = Modifier.fillMaxWidth().height(54.dp)
-                    ) {
-                        if (viewModel.isLoading) {
-                            CircularProgressIndicator(color = HomiesBlack, modifier = Modifier.size(22.dp))
-                        } else {
-                            Icon(
-                                painter = painterResource(id = R.drawable.ic_google),
-                                contentDescription = null,
-                                tint = Color.Unspecified,
-                                modifier = Modifier.size(20.dp)
-                            )
-                            Spacer(Modifier.width(10.dp))
-                            Text("Login", color = HomiesBlack, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                                }
                         }
-                    }
-                    if (BuildConfig.DEV_AUTH_BYPASS_TOKEN) {
-                        Spacer(Modifier.height(12.dp))
-                        OutlinedButton(
-                            onClick = { showDevLoginDialog = true },
-                            enabled = !viewModel.isLoading,
-                            border = BorderStroke(1.dp, HomiesPrimary),
-                            shape = RoundedCornerShape(20.dp),
-                            modifier = Modifier.fillMaxWidth().height(48.dp)
-                        ) {
-                            Text("Test Account Login (Dev)", color = HomiesPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                        }
+                    },
+                    enabled = !viewModel.isLoading,
+                    colors = ButtonDefaults.buttonColors(containerColor = HomiesWhite),
+                    shape = RoundedCornerShape(50),
+                    modifier = Modifier.fillMaxWidth().height(54.dp)
+                ) {
+                    if (viewModel.isLoading) {
+                        CircularProgressIndicator(color = HomiesBlack, modifier = Modifier.size(22.dp))
+                    } else {
+                        Icon(
+                            painter = painterResource(id = R.drawable.ic_google),
+                            contentDescription = null,
+                            tint = Color.Unspecified,
+                            modifier = Modifier.size(22.dp)
+                        )
+                        Spacer(Modifier.width(12.dp))
+                        Text(
+                            text = "Continue with Google",
+                            color = HomiesBlack,
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
                     }
                 }
+
+                Spacer(Modifier.height(14.dp))
+
+                // Continue with Apple (requires Apple Sign-In OAuth/backend setup)
+                Button(
+                    onClick = {
+                        viewModel.toastManager.show(
+                            "Apple Sign-In is not yet configured on Android/backend.",
+                            ToastType.Warning
+                        )
+                    },
+                    enabled = !viewModel.isLoading,
+                    colors = ButtonDefaults.buttonColors(containerColor = HomiesWhite),
+                    shape = RoundedCornerShape(50),
+                    modifier = Modifier.fillMaxWidth().height(54.dp)
+                ) {
+                    Text(
+                        text = "\uF8FF",
+                        color = HomiesBlack,
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Spacer(Modifier.width(12.dp))
+                    Text(
+                        text = "Continue with Apple",
+                        color = HomiesBlack,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+
+                Spacer(Modifier.height(14.dp))
+
+                // Continue with Phone (requires backend Phone OTP endpoints)
+                Button(
+                    onClick = {
+                        viewModel.toastManager.show(
+                            "Phone OTP login is not yet supported by the backend.",
+                            ToastType.Warning
+                        )
+                    },
+                    enabled = !viewModel.isLoading,
+                    colors = ButtonDefaults.buttonColors(containerColor = HomiesWhite),
+                    shape = RoundedCornerShape(50),
+                    modifier = Modifier.fillMaxWidth().height(54.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Phone,
+                        contentDescription = null,
+                        tint = HomiesBlack,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Spacer(Modifier.width(12.dp))
+                    Text(
+                        text = "Continue with Phone",
+                        color = HomiesBlack,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+
+                Spacer(Modifier.height(22.dp))
+
+                // "or" divider
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    HorizontalDivider(
+                        color = AuthDividerColor,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Text(
+                        text = "or",
+                        color = Color(0xFF9FB0C7),
+                        fontSize = 14.sp,
+                        modifier = Modifier.padding(horizontal = 16.dp)
+                    )
+                    HorizontalDivider(
+                        color = AuthDividerColor,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+
+                Spacer(Modifier.height(22.dp))
+
+                // Log in with Email
+                Button(
+                    onClick = {
+                        if (BuildConfig.DEV_AUTH_BYPASS_TOKEN) {
+                            showDevLoginDialog = true
+                        } else {
+                            viewModel.toastManager.show(
+                                "Email login requires backend email-auth support.",
+                                ToastType.Warning
+                            )
+                        }
+                    },
+                    enabled = !viewModel.isLoading,
+                    colors = ButtonDefaults.buttonColors(containerColor = AuthEmailButtonBg),
+                    shape = RoundedCornerShape(50),
+                    modifier = Modifier.fillMaxWidth().height(54.dp)
+                ) {
+                    Text(
+                        text = "Log in with Email",
+                        color = HomiesWhite,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+
+                if (BuildConfig.DEV_AUTH_BYPASS_TOKEN) {
+                    Spacer(Modifier.height(14.dp))
+                    OutlinedButton(
+                        onClick = { showDevLoginDialog = true },
+                        enabled = !viewModel.isLoading,
+                        border = BorderStroke(1.5.dp, AuthBrandBlue),
+                        shape = RoundedCornerShape(50),
+                        modifier = Modifier.fillMaxWidth().height(50.dp)
+                    ) {
+                        Text(
+                            text = "Test Account Login (Dev)",
+                            color = AuthBrandBlue,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                }
+
+                Spacer(Modifier.height(20.dp))
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.Center,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("New here? ", color = HomiesGray2, fontSize = 16.sp)
+                    Text("New here? ", color = Color(0xFF9FB0C7), fontSize = 15.sp)
                     Text(
                         text = "Create Account",
-                        color = HomiesPrimary,
-                        fontSize = 16.sp,
+                        color = AuthBrandBlue,
+                        fontSize = 15.sp,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.clickable(onClick = onNavigateRegister)
                     )
                 }
+            }
+
+            // Terms & Privacy Policy footer
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier.padding(top = 24.dp, bottom = 8.dp)
+            ) {
+                Text(
+                    text = "By continuing, you agree to our",
+                    color = Color(0xFF9FB0C7),
+                    fontSize = 13.sp,
+                    textAlign = TextAlign.Center
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = "Terms & Privacy Policy.",
+                    color = Color(0xFFD0DFEF),
+                    fontSize = 13.sp,
+                    textDecoration = TextDecoration.Underline,
+                    modifier = Modifier.clickable { showTermsDialog = true }
+                )
             }
         }
     }
@@ -623,7 +794,6 @@ fun RegisterScreen(
     if (showDevRegDialog && BuildConfig.DEV_AUTH_BYPASS_TOKEN) {
         AlertDialog(
             onDismissRequest = { showDevRegDialog = false },
-            properties = DialogProperties(securePolicy = SecureFlagPolicy.SecureOn),
             containerColor = HomiesCardBackground,
             title = { Text("Dev / Tester Register", color = HomiesWhite, fontWeight = FontWeight.Bold) },
             text = {
@@ -680,7 +850,7 @@ fun RegisterScreen(
     }
 
     Column(modifier = Modifier.fillMaxSize().background(HomiesBlack)) {
-        Box(modifier = Modifier.fillMaxWidth().weight(0.48f)) {
+        Box(modifier = Modifier.fillMaxWidth().weight(0.40f)) {
             HorizontalPager(state = pagerState, modifier = Modifier.fillMaxSize()) { page ->
                 Image(
                     painter = painterResource(id = banners[page]),
@@ -713,33 +883,34 @@ fun RegisterScreen(
             shape = RoundedCornerShape(topStart = 40.dp, topEnd = 40.dp),
             modifier = Modifier
                 .fillMaxWidth()
-                .weight(0.55f)
-                .offset(y = (-30).dp)
+                .weight(0.60f)
+                .offset(y = (-28).dp)
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
                     .navigationBarsPadding()
                     .padding(horizontal = 28.dp)
-                    .padding(top = 42.dp, bottom = 20.dp),
+                    .padding(top = 28.dp, bottom = 20.dp),
                 verticalArrangement = Arrangement.SpaceBetween
             ) {
                 Column {
                     Text(
                         text = "Join\nUs.",
                         color = HomiesWhite,
-                        fontSize = 48.sp,
+                        fontSize = 44.sp,
                         fontWeight = FontWeight.ExtraBold,
-                        lineHeight = 56.sp
+                        lineHeight = 50.sp
                     )
-                    Spacer(Modifier.height(18.dp))
+                    Spacer(Modifier.height(12.dp))
                     Text(
                         text = "Start your journey with just one click.",
                         color = HomiesGray2,
-                        fontSize = 16.sp,
-                        lineHeight = 24.sp
+                        fontSize = 15.sp,
+                        lineHeight = 22.sp
                     )
-                    Spacer(Modifier.height(36.dp))
+                    Spacer(Modifier.height(24.dp))
                     Button(
                         onClick = {
                             scope.launch {
@@ -788,6 +959,7 @@ fun RegisterScreen(
                     }
                 }
 
+                Spacer(Modifier.height(16.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.Center,
@@ -1224,9 +1396,37 @@ fun HelpSelectionScreen(
     )
 }
 
+private fun interestIconFor(label: String): ImageVector {
+    return when {
+        label.contains("mental", ignoreCase = true) || label.contains("mind", ignoreCase = true) ->
+            Icons.Outlined.Psychology
+        label.contains("relationship", ignoreCase = true) ->
+            Icons.Outlined.FavoriteBorder
+        label.contains("career", ignoreCase = true) || label.contains("work", ignoreCase = true) ->
+            Icons.Outlined.WorkOutline
+        label.contains("money", ignoreCase = true) || label.contains("finance", ignoreCase = true) ->
+            Icons.Outlined.AccountBalanceWallet
+        label.contains("legal", ignoreCase = true) || label.contains("right", ignoreCase = true) ->
+            Icons.Outlined.Balance
+        label.contains("life", ignoreCase = true) || label.contains("growth", ignoreCase = true) ->
+            Icons.Outlined.Eco
+        else -> Icons.Outlined.Interests
+    }
+}
+
+private fun interestIconTintFor(label: String, selected: Boolean): Color {
+    if (selected) return AuthBrandBlue
+    return when {
+        label.contains("relationship", ignoreCase = true) -> Color(0xFFE57373)
+        label.contains("mental", ignoreCase = true) -> Color(0xFF4FC3F7)
+        else -> Color(0xFFB8D4F0)
+    }
+}
+
 @Composable
 fun InterestSelectionScreen(
     onContinue: () -> Unit,
+    onBack: (() -> Unit)? = null,
     viewModel: AuthViewModel = hiltViewModel()
 ) {
     val selected = remember { mutableStateListOf<String>() }
@@ -1237,15 +1437,200 @@ fun InterestSelectionScreen(
         }
     }
 
-    SelectionTemplateScreen(
-        title = "Your\nSpecialization",
-        subtitle = "Please select your fields of expertise.",
-        options = viewModel.interestOptions,
-        selected = selected,
-        isLoading = viewModel.isLoading,
-        onToggle = { item -> if (selected.contains(item)) selected.remove(item) else selected.add(item) },
-        onContinue = { viewModel.saveInterests(selected.toList(), onContinue) }
-    )
+    val options = viewModel.interestOptions
+    val loadError = viewModel.interestsLoadError
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Brush.verticalGradient(listOf(AuthNavyTop, AuthNavyBottom)))
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .padding(horizontal = 20.dp, vertical = 16.dp),
+            verticalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .verticalScroll(rememberScrollState()),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                // Top bar with optional back chevron
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.Start
+                ) {
+                    if (onBack != null) {
+                        Box(
+                            modifier = Modifier
+                                .size(48.dp)
+                                .clip(CircleShape)
+                                .clickable(onClick = onBack),
+                            contentAlignment = Alignment.CenterStart
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
+                                contentDescription = "Back",
+                                tint = HomiesWhite,
+                                modifier = Modifier.size(30.dp)
+                            )
+                        }
+                    } else {
+                        Spacer(Modifier.height(24.dp))
+                    }
+                }
+
+                Spacer(Modifier.height(12.dp))
+
+                Text(
+                    text = "Tell us what brings you here?",
+                    color = HomiesWhite,
+                    fontSize = 24.sp,
+                    fontWeight = FontWeight.Bold,
+                    textAlign = TextAlign.Center
+                )
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    text = "Select all that apply. You can change this later.",
+                    color = Color(0xFFB8C7DC),
+                    fontSize = 14.sp,
+                    textAlign = TextAlign.Center
+                )
+                Spacer(Modifier.height(32.dp))
+
+                when {
+                    viewModel.isLoading && options.isEmpty() -> {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(220.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            CircularProgressIndicator(color = AuthBrandBlue)
+                        }
+                    }
+                    loadError != null && options.isEmpty() -> {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 32.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Text(
+                                text = loadError,
+                                color = Color(0xFFB8C7DC),
+                                fontSize = 14.sp,
+                                textAlign = TextAlign.Center
+                            )
+                            OutlinedButton(
+                                onClick = { viewModel.loadInterests() },
+                                border = BorderStroke(1.dp, AuthBrandBlue),
+                                shape = RoundedCornerShape(50)
+                            ) {
+                                Text("Retry", color = AuthBrandBlue, fontWeight = FontWeight.SemiBold)
+                            }
+                        }
+                    }
+                    else -> {
+                        // 3-column grid (2 rows for 6 categories)
+                        val rows = options.chunked(3)
+                        Column(
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            rows.forEach { rowItems ->
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    rowItems.forEach { option ->
+                                        val isSelected = selected.contains(option)
+                                        InterestGridCard(
+                                            label = option,
+                                            icon = interestIconFor(option),
+                                            iconTint = interestIconTintFor(option, isSelected),
+                                            selected = isSelected,
+                                            onClick = {
+                                                if (isSelected) selected.remove(option) else selected.add(option)
+                                            },
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                    }
+                                    repeat(3 - rowItems.size) {
+                                        Spacer(modifier = Modifier.weight(1f))
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(16.dp))
+
+            HomiesGradientCtaButton(
+                text = "Continue",
+                enabled = !viewModel.isLoading && options.isNotEmpty(),
+                isLoading = viewModel.isLoading && options.isNotEmpty(),
+                onClick = { viewModel.saveInterests(selected.toList(), onContinue) },
+                modifier = Modifier.padding(bottom = 8.dp)
+            )
+        }
+    }
+}
+
+@Composable
+private fun InterestGridCard(
+    label: String,
+    icon: ImageVector,
+    iconTint: Color,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        color = if (selected) AuthCardSelectedFill else AuthCardFill,
+        shape = RoundedCornerShape(16.dp),
+        border = BorderStroke(
+            width = if (selected) 1.5.dp else 1.dp,
+            color = if (selected) AuthBrandBlue else AuthCardBorder
+        ),
+        modifier = modifier
+            .height(112.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .clickable(onClick = onClick)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 8.dp, vertical = 14.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = iconTint,
+                modifier = Modifier.size(32.dp)
+            )
+            Spacer(Modifier.height(10.dp))
+            Text(
+                text = label,
+                color = HomiesWhite,
+                fontSize = 12.sp,
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                textAlign = TextAlign.Center,
+                lineHeight = 15.sp,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -1380,13 +1765,13 @@ fun UserIdGeneratedScreen(
                     )
                     Spacer(Modifier.height(8.dp))
                     Surface(
-                        color = Color(0xFF1A2316),
+                        color = HomiesPrimaryDark,
                         shape = RoundedCornerShape(16.dp),
-                        border = BorderStroke(1.dp, Color(0xFF425430))
+                        border = BorderStroke(1.dp, Color(0xFF1A3E63))
                     ) {
                         Text(
                             text = if (user?.isProfileVerified == true) "VERIFIED" else "PENDING",
-                            color = Color(0xFF7AA344),
+                            color = HomiesPrimary,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
                             letterSpacing = 1.sp,

@@ -1,12 +1,14 @@
 package com.homies.men.ui.screens.main
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -16,12 +18,12 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -32,20 +34,27 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.homies.men.R
 import com.homies.men.data.model.PostType
-import com.homies.men.ui.theme.HomiesBlackInner
 import com.homies.men.ui.theme.HomiesBlackSurface
-import com.homies.men.ui.theme.HomiesBorderRing
-import com.homies.men.ui.theme.HomiesGray2
 import com.homies.men.ui.theme.HomiesPrimary
 import com.homies.men.ui.theme.HomiesSurfaceGray
 import com.homies.men.ui.theme.HomiesWhite
+
+private val BottomNavSurface = Color(0xFF0A1426)
+private val BottomNavBorder = Color(0xFF1A2E4C)
+private val BottomNavInactive = Color(0xFFD0DCEB)
+private val CenterFabGradientStart = Color(0xFF28B5F4)
+private val CenterFabGradientEnd = Color(0xFF0B84E8)
 
 private enum class DashboardTab {
     Social,
@@ -173,62 +182,104 @@ fun MainTabScreen(
         ) {
             // 1. Bottom Surface Panel
             Surface(
-                color = HomiesBlackSurface,
+                color = BottomNavSurface,
                 shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+                border = BorderStroke(1.dp, BottomNavBorder),
                 shadowElevation = 12.dp,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(65.dp + navBottomPadding)
+                    .height(74.dp + navBottomPadding)
             ) {
                 Row(
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(bottom = navBottomPadding)
-                        .padding(horizontal = 20.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                        .padding(horizontal = 8.dp),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    TabIcon(
+                    BottomTabItem(
+                        label = "Social",
                         activeDrawableRes = R.drawable.ic_tab_group,
                         inactiveDrawableRes = R.drawable.ic_tab_group_inactive,
                         selected = activeTab == DashboardTab.Social,
-                        onClick = { activeTab = DashboardTab.Social }
+                        onClick = { activeTab = DashboardTab.Social },
+                        modifier = Modifier.weight(1f)
                     )
-                    TabIcon(
+                    BottomTabItem(
+                        label = "Stories",
                         activeDrawableRes = R.drawable.ic_tab_book,
                         inactiveDrawableRes = R.drawable.ic_tab_book_inactive,
                         selected = activeTab == DashboardTab.Stories,
-                        onClick = { activeTab = DashboardTab.Stories }
+                        onClick = { activeTab = DashboardTab.Stories },
+                        modifier = Modifier.weight(1f)
                     )
 
-                    // Spacer placeholder for elevated center floating button
-                    Spacer(modifier = Modifier.size(56.dp))
+                    // Center label slot below the raised Seek Help circle
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Bottom,
+                        modifier = Modifier
+                            .weight(1.1f)
+                            .fillMaxSize()
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null
+                            ) {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                activeTab = DashboardTab.HelpList
+                            }
+                            .padding(bottom = 10.dp)
+                    ) {
+                        Text(
+                            text = "Seek Help",
+                            color = if (activeTab == DashboardTab.HelpList) HomiesPrimary else BottomNavInactive,
+                            fontSize = 11.sp,
+                            fontWeight = if (activeTab == DashboardTab.HelpList) FontWeight.SemiBold else FontWeight.Medium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
 
-                    TabIcon(
+                    BottomTabItem(
+                        label = "Experts",
                         activeDrawableRes = R.drawable.ic_tab_user,
                         inactiveDrawableRes = R.drawable.ic_tab_user_inactive,
-                        selected = activeTab == DashboardTab.Profile,
-                        onClick = { activeTab = DashboardTab.Profile }
+                        selected = activeTab == DashboardTab.ExpertPanel,
+                        onClick = { activeTab = DashboardTab.ExpertPanel },
+                        modifier = Modifier.weight(1f)
                     )
-                    TabIcon(
+                    BottomTabItem(
+                        label = "Profile",
                         activeDrawableRes = R.drawable.ic_tab_chat,
                         inactiveDrawableRes = R.drawable.ic_tab_chat_inactive,
-                        selected = activeTab == DashboardTab.ExpertPanel,
-                        onClick = { activeTab = DashboardTab.ExpertPanel }
+                        selected = activeTab == DashboardTab.Profile,
+                        onClick = { activeTab = DashboardTab.Profile },
+                        modifier = Modifier.weight(1f)
                     )
                 }
             }
 
-            // 2. Elevated Center Floating Button (Always on Top)
-            Surface(
-                shape = CircleShape,
-                color = HomiesBlackInner,
-                shadowElevation = 16.dp,
-                border = androidx.compose.foundation.BorderStroke(3.dp, HomiesBorderRing),
+            // 2. Elevated Center Glowing Blue Button (Seek Help)
+            val isHelpSelected = activeTab == DashboardTab.HelpList
+            Box(
+                contentAlignment = Alignment.Center,
                 modifier = Modifier
                     .align(Alignment.TopCenter)
-                    .offset(y = (-20).dp)
-                    .size(66.dp)
+                    .offset(y = (-22).dp)
+                    .size(62.dp)
+                    .shadow(
+                        elevation = 16.dp,
+                        shape = CircleShape,
+                        ambientColor = CenterFabGradientStart,
+                        spotColor = CenterFabGradientStart
+                    )
+                    .clip(CircleShape)
+                    .background(
+                        Brush.verticalGradient(
+                            colors = listOf(CenterFabGradientStart, CenterFabGradientEnd)
+                        )
+                    )
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null
@@ -237,39 +288,53 @@ fun MainTabScreen(
                         activeTab = DashboardTab.HelpList
                     }
             ) {
-                Box(contentAlignment = Alignment.Center) {
-                    val isHelpSelected = activeTab == DashboardTab.HelpList
-                    Icon(
-                        painter = painterResource(
-                            id = if (isHelpSelected) R.drawable.ic_tab_hands else R.drawable.ic_tab_hands_inactive
-                        ),
-                        contentDescription = "Seek Help",
-                        tint = if (isHelpSelected) HomiesPrimary else Color.Unspecified,
-                        modifier = Modifier.size(if (isHelpSelected) 32.dp else 24.dp)
-                    )
-                }
+                Icon(
+                    painter = painterResource(id = R.drawable.ic_tab_hands),
+                    contentDescription = "Seek Help",
+                    tint = HomiesWhite,
+                    modifier = Modifier.size(if (isHelpSelected) 30.dp else 28.dp)
+                )
             }
         }
     }
 }
 
 @Composable
-private fun TabIcon(
+private fun BottomTabItem(
+    label: String,
     activeDrawableRes: Int,
     inactiveDrawableRes: Int,
     selected: Boolean,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
-    Icon(
-        painter = painterResource(id = if (selected) activeDrawableRes else inactiveDrawableRes),
-        contentDescription = null,
-        tint = if (selected) HomiesPrimary else Color.Unspecified,
-        modifier = Modifier
-            .size(if (selected) 30.dp else 24.dp)
+    val contentColor = if (selected) HomiesPrimary else BottomNavInactive
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+        modifier = modifier
+            .fillMaxSize()
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
                 onClick = onClick
             )
-    )
+            .padding(top = 8.dp, bottom = 10.dp)
+    ) {
+        Icon(
+            painter = painterResource(id = if (selected) activeDrawableRes else inactiveDrawableRes),
+            contentDescription = label,
+            tint = contentColor,
+            modifier = Modifier.size(24.dp)
+        )
+        Spacer(modifier = Modifier.height(4.dp))
+        Text(
+            text = label,
+            color = contentColor,
+            fontSize = 11.sp,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
 }

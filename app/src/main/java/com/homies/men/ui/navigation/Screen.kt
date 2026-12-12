@@ -5,6 +5,7 @@ import com.homies.men.data.model.User
 
 sealed class Screen(val route: String) {
     data object Splash : Screen("splash")
+    data object Onboarding : Screen("onboarding")
     data object Login : Screen("login")
     data object Register : Screen("register")
     data object BasicDetails : Screen("basic_details")
@@ -62,5 +63,23 @@ fun evaluateAuthRoute(user: User): String {
         user.helps.isEmpty() -> Screen.HelpSelection.createRoute("Auth")
         user.interests.isEmpty() -> Screen.InterestSelection.createRoute("Auth")
         else -> Screen.MainTab.route
+    }
+}
+
+/**
+ * Pure startup route resolver that decouples onboarding completion from authentication status:
+ * - Authenticated user (including upgrading users): routes directly to their profile setup or Dashboard.
+ * - Unauthenticated user who completed onboarding (including after logout): routes to Login.
+ * - Unauthenticated user on first launch (onboarding incomplete): routes to Onboarding.
+ */
+fun resolveStartupRoute(
+    token: String?,
+    user: User?,
+    isOnboardingCompleted: Boolean
+): String {
+    return when {
+        !token.isNullOrBlank() && user != null -> evaluateAuthRoute(user)
+        isOnboardingCompleted -> Screen.Login.route
+        else -> Screen.Onboarding.route
     }
 }

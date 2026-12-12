@@ -53,8 +53,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.DialogProperties
-import androidx.compose.ui.window.SecureFlagPolicy
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -476,7 +474,6 @@ fun ChatListScreen(
     if (showEndedDialog) {
         AlertDialog(
             onDismissRequest = { showEndedDialog = false },
-            properties = DialogProperties(securePolicy = SecureFlagPolicy.SecureOn),
             containerColor = HomiesSurfaceGray,
             titleContentColor = HomiesWhite,
             textContentColor = HomiesGray2,
@@ -873,7 +870,6 @@ fun PaidStoryUnlockSheet(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(securePolicy = SecureFlagPolicy.SecureOn),
         title = { Text("Unlock Premium Story", color = HomiesWhite, fontWeight = FontWeight.Bold) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -908,7 +904,6 @@ fun ExpertPaymentBottomSheet(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(securePolicy = SecureFlagPolicy.SecureOn),
         title = { Text("Consultation with $expertName", color = HomiesWhite, fontWeight = FontWeight.Bold) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
