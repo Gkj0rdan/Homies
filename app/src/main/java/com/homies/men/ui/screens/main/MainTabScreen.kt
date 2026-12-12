@@ -46,6 +46,7 @@ import androidx.compose.ui.unit.sp
 import com.homies.men.R
 import com.homies.men.data.model.PostType
 import com.homies.men.ui.screens.experts.ExpertsHostScreen
+import com.homies.men.ui.screens.profile.ProfileRedesignedScreen
 import com.homies.men.ui.screens.seekhelp.SeekHelpHostScreen
 import com.homies.men.ui.screens.social.SocialScreen
 import com.homies.men.ui.screens.stories.StoriesHostScreen
@@ -103,13 +104,14 @@ fun MainTabScreen(
                 onOpenMyProfile = { activeTab = DashboardTab.Profile },
                 onBottomBarVisibilityChange = { visible -> showBottomBar = visible }
             )
-            DashboardTab.Profile -> ProfileScreen(
+            DashboardTab.Profile -> ProfileRedesignedScreen(
                 onOpenCrisisHelp = onOpenCrisisHelp,
                 onEditHelps = onEditHelps,
                 onEditInterests = onEditInterests,
                 onLoggedOut = onLoggedOut,
                 onOpenWallet = onOpenWallet,
-                onOpenSubscription = onOpenSubscription
+                onOpenSubscription = onOpenSubscription,
+                onLogoClick = { activeTab = DashboardTab.HelpList }
             )
             DashboardTab.ExpertPanel -> ExpertsHostScreen(
                 onOpenWallet = onOpenWallet,
