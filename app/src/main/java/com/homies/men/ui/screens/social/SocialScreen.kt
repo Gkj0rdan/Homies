@@ -111,6 +111,7 @@ import com.homies.men.data.model.PostType
 import com.homies.men.data.model.User
 import com.homies.men.data.remote.HomiesApiService
 import com.homies.men.ui.components.FeedVideoPlayer
+import com.homies.men.ui.components.HomiesTopBarBrand
 import com.homies.men.ui.components.ToastManager
 import com.homies.men.ui.components.ToastType
 import com.homies.men.ui.theme.HomiesCyan
@@ -440,46 +441,12 @@ fun SocialScreen(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 18.dp, vertical = 10.dp),
+                .height(60.dp)
+                .padding(horizontal = 18.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // Left: Original blue Homies H logo + Homies® + Men Ki Baat
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.clickable(onClick = onLogoClick)
-            ) {
-                Image(
-                    painter = painterResource(id = R.drawable.ic_homies_emblem),
-                    contentDescription = "Homies Home",
-                    modifier = Modifier.size(34.dp)
-                )
-                Spacer(Modifier.width(8.dp))
-                Column {
-                    Row(verticalAlignment = Alignment.Top) {
-                        Text(
-                            text = "Homies",
-                            color = HomiesWhite,
-                            fontSize = 19.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            letterSpacing = 0.3.sp
-                        )
-                        Text(
-                            text = "\u00AE",
-                            color = HomiesWhite,
-                            fontSize = 9.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            modifier = Modifier.padding(top = 2.dp, start = 1.dp)
-                        )
-                    }
-                    Text(
-                        text = "Men Ki Baat",
-                        color = HomiesSoftGrey,
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Medium
-                    )
-                }
-            }
+            HomiesTopBarBrand(onClick = onLogoClick)
 
             // Right: Search, Notification Bell, Member Avatar
             Row(

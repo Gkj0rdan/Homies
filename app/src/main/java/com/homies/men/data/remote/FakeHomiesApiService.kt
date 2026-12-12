@@ -82,14 +82,30 @@ class FakeHomiesApiService : HomiesApiService {
         Post(
             id = "post_help_1",
             userId = "user_101",
-            authorName = "arjun_m",
+            authorName = "Anonymous Member",
+            isAnonymous = true,
             type = PostType.HELP,
-            content = "Feeling overwhelmed with tight deadlines this week. How do you guys decompress after a 10-hour sprint?",
-            hashtags = listOf("CareerStress", "MentalHealth"),
-            pats = 14,
+            title = "Feeling lost in my career.",
+            content = "I've been working for years but feel like I'm going nowhere. I've lost motivation and don't know what to do next. Has anyone experienced this?",
+            hashtags = listOf("Career", "StressAnxiety"),
+            pats = 24,
             isPatted = false,
             totalComments = 7,
-            createdAt = "2026-11-12T18:30:00.000Z"
+            createdAt = "2026-12-12T18:30:00.000Z"
+        ),
+        Post(
+            id = "post_help_rel_1",
+            userId = "user_104",
+            authorName = "Anonymous Member",
+            isAnonymous = true,
+            type = PostType.HELP,
+            title = "Going through a difficult relationship.",
+            content = "I don't know how to deal with everything happening at home lately. Trying to stay calm for my family while feeling completely drained.",
+            hashtags = listOf("Relationships", "FamilyMarriage"),
+            pats = 18,
+            isPatted = false,
+            totalComments = 3,
+            createdAt = "2026-12-12T15:10:00.000Z"
         ),
         Post(
             id = "post_social_1",
@@ -420,20 +436,92 @@ class FakeHomiesApiService : HomiesApiService {
     override suspend fun toggleCommentLike(commentId: String): Response<ApiResponse<ToggleLikeResponse>> =
         Response.success(ApiResponse(success = true, data = ToggleLikeResponse(liked = true, pats = 1)))
 
-    private val demoExperts = (
-        listOf(
-            ExpertUser(id = "expert_1", name = "Dr. Siddharth Rao", email = "siddharth@homies.support", fee = 500.0, feePaise = 50000L, status = "online"),
-            ExpertUser(id = "expert_2", name = "Kabir Mehta", email = "kabir@homies.support", fee = 300.0, feePaise = 30000L, includedInMembership = true, status = "offline")
-        ) + (3..12).map { i ->
-            ExpertUser(
-                id = "expert_$i",
-                name = "Mentor Aarav $i",
-                email = "mentor$i@homies.support",
-                fee = 300.0,
-                feePaise = 30000L,
-                status = if (i % 3 == 0) "online" else "offline"
-            )
-        }
+    private val demoExperts = listOf(
+        ExpertUser(
+            id = "expert_1",
+            name = "Dr. Neha Rajan",
+            email = "neha@homies.support",
+            photo = "https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&w=400&q=80",
+            profession = "Counsellor",
+            experience = "12+ years",
+            qualifications = listOf("M.Phil Psychology", "Licensed Clinical Counsellor"),
+            bio = "Clinical counsellor with 12+ years of experience in men's mental health, stress management, burnout recovery, and life transitions.",
+            helps = listOf("Anxiety", "Stress", "Life Transitions"),
+            fee = 500.0,
+            feePaise = 50000L,
+            status = "online"
+        ),
+        ExpertUser(
+            id = "expert_2",
+            name = "Adv. Krishnan Iyer",
+            email = "krishnan@homies.support",
+            photo = "https://images.unsplash.com/photo-1560250097-0b93528c311a?auto=format&fit=crop&w=400&q=80",
+            profession = "Legal Advisor",
+            experience = "18+ years",
+            qualifications = listOf("LL.M Family & Civil Law", "High Court Advocate"),
+            bio = "Senior advocate specializing in family law, divorce mediation, custody documentation, and workplace legal rights.",
+            helps = listOf("Legal & Rights", "Divorce", "Custody"),
+            fee = 600.0,
+            feePaise = 60000L,
+            status = "online"
+        ),
+        ExpertUser(
+            id = "expert_3",
+            name = "Rohan Varghese",
+            email = "rohan@homies.support",
+            photo = "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=400&q=80",
+            profession = "Financial Advisor",
+            experience = "10+ years",
+            qualifications = listOf("CFA & SEBI Registered RIA", "MBA Finance"),
+            bio = "Helps working professionals structure debt recovery, emergency funds, tax optimization, and long-term wealth plans.",
+            helps = listOf("Finances", "Debt Planning", "Investing"),
+            fee = 700.0,
+            feePaise = 70000L,
+            status = "online"
+        ),
+        ExpertUser(
+            id = "expert_4",
+            name = "Dr. Siddharth Rao",
+            email = "siddharth@homies.support",
+            photo = "https://images.unsplash.com/photo-1612349317150-e413f6a5b16d?auto=format&fit=crop&w=400&q=80",
+            profession = "Health & Lifestyle Doctor",
+            experience = "14+ years",
+            qualifications = listOf("MD Internal Medicine", "Sleep & Preventive Health"),
+            bio = "Preventive physician guiding men on sleep architecture, stress physiology, energy recovery, and sustainable fitness.",
+            helps = listOf("Health", "Sleep", "Fitness"),
+            fee = 500.0,
+            feePaise = 50000L,
+            status = "online"
+        ),
+        ExpertUser(
+            id = "expert_5",
+            name = "Kabir Mehta",
+            email = "kabir@homies.support",
+            photo = "https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?auto=format&fit=crop&w=400&q=80",
+            profession = "Career & Business Mentor",
+            experience = "15+ years",
+            qualifications = listOf("Executive Leadership Coach", "Ex-VP Engineering"),
+            bio = "Guides mid-career professionals and founders through promotions, role transitions, and executive communication.",
+            helps = listOf("Career", "Leadership", "Business"),
+            fee = 450.0,
+            feePaise = 45000L,
+            includedInMembership = true,
+            status = "online"
+        ),
+        ExpertUser(
+            id = "expert_6",
+            name = "Meera Nair",
+            email = "meera@homies.support",
+            photo = "https://images.unsplash.com/photo-1580489944761-15a19d654956?auto=format&fit=crop&w=400&q=80",
+            profession = "Relationship & Family Counsellor",
+            experience = "11+ years",
+            qualifications = listOf("M.Sc Counselling Psychology", "Certified Family Therapist"),
+            bio = "Supports men navigating marriage conflict, co-parenting, and rebuilding healthy family communication.",
+            helps = listOf("Relationships", "Family & Marriage", "Co-Parenting"),
+            fee = 500.0,
+            feePaise = 50000L,
+            status = "offline"
+        )
     ).toMutableList()
 
     private val demoConversations = (

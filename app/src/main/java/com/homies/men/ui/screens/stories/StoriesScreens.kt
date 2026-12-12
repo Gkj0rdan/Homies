@@ -96,6 +96,7 @@ import com.homies.men.data.model.StorySection
 import com.homies.men.data.remote.DemoModeConfig
 import com.homies.men.data.remote.HomiesApiService
 import com.homies.men.ui.components.FeedVideoPlayer
+import com.homies.men.ui.components.HomiesTopBarBrand
 import com.homies.men.ui.components.ToastManager
 import com.homies.men.ui.components.ToastType
 import com.homies.men.ui.theme.HomiesCyan
@@ -423,11 +424,12 @@ private fun StoriesHomeScreen(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 18.dp, vertical = 10.dp),
+                .height(60.dp)
+                .padding(horizontal = 18.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            StoriesBrandLogoRow(onClick = onLogoClick)
+            HomiesTopBarBrand(onClick = onLogoClick)
 
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -1503,39 +1505,7 @@ private fun EditorialSectionScreen(
 
 @Composable
 private fun StoriesBrandLogoRow(onClick: () -> Unit) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier.clickable(onClick = onClick)
-    ) {
-        Image(
-            painter = painterResource(id = R.drawable.ic_homies_emblem),
-            contentDescription = "Homies",
-            modifier = Modifier.size(32.dp)
-        )
-        Spacer(Modifier.width(8.dp))
-        Column {
-            Row(verticalAlignment = Alignment.Top) {
-                Text(
-                    text = "Homies",
-                    color = HomiesWhite,
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.ExtraBold
-                )
-                Text(
-                    text = "\u00AE",
-                    color = HomiesWhite,
-                    fontSize = 9.sp,
-                    modifier = Modifier.padding(top = 2.dp, start = 1.dp)
-                )
-            }
-            Text(
-                text = "Men Ki Baat",
-                color = HomiesSoftGrey,
-                fontSize = 10.sp,
-                fontWeight = FontWeight.Medium
-            )
-        }
-    }
+    HomiesTopBarBrand(onClick = onClick)
 }
 
 @Composable
@@ -1606,7 +1576,7 @@ private fun defaultFeaturedItems(): List<FeaturedEditorialItem> = listOf(
     ),
     FeaturedEditorialItem(
         id = "feat_interview_2",
-        categoryLabel = "INTERVIEW",
+        categoryLabel = "PODCAST",
         title = "Building Resilience\nUnder Career Stress",
         description = "Practical frameworks from clinical psychologists.",
         thumbnailUrl = "https://images.unsplash.com/photo-1551836022-d5d88e9218df?auto=format&fit=crop&w=1000&q=80",

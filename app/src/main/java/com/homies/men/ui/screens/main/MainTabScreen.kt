@@ -45,6 +45,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.homies.men.R
 import com.homies.men.data.model.PostType
+import com.homies.men.ui.screens.experts.ExpertsHostScreen
+import com.homies.men.ui.screens.seekhelp.SeekHelpHostScreen
 import com.homies.men.ui.screens.social.SocialScreen
 import com.homies.men.ui.screens.stories.StoriesHostScreen
 import com.homies.men.ui.theme.HomiesBlackSurface
@@ -81,6 +83,7 @@ fun MainTabScreen(
 ) {
     var activeTab by rememberSaveable { mutableStateOf(DashboardTab.HelpList) }
     var expertPanelSubTab by rememberSaveable { mutableStateOf(0) } // 0 = Experts, 1 = Groups
+    var showBottomBar by remember { mutableStateOf(true) }
     val haptic = LocalHapticFeedback.current
     val navBottomPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
@@ -96,14 +99,9 @@ fun MainTabScreen(
             DashboardTab.Evolve -> StoriesHostScreen(
                 onLogoClick = { activeTab = DashboardTab.HelpList }
             )
-            DashboardTab.HelpList -> FeedTabScreen(
-                title = "Let us know what you feel",
-                postType = PostType.HELP,
-                showCreatePost = true,
-                onCreatePost = { onCreatePost("HelpList") },
-                onPostClick = onPostDetails,
-                onUserProfileClick = onUserProfile,
-                onChargeWallet = onOpenWallet
+            DashboardTab.HelpList -> SeekHelpHostScreen(
+                onOpenMyProfile = { activeTab = DashboardTab.Profile },
+                onBottomBarVisibilityChange = { visible -> showBottomBar = visible }
             )
             DashboardTab.Profile -> ProfileScreen(
                 onOpenCrisisHelp = onOpenCrisisHelp,
@@ -113,67 +111,18 @@ fun MainTabScreen(
                 onOpenWallet = onOpenWallet,
                 onOpenSubscription = onOpenSubscription
             )
-            DashboardTab.ExpertPanel -> {
-                androidx.compose.foundation.layout.Column(modifier = Modifier.fillMaxSize()) {
-                    // Expert Panel Sub-Tab Bar
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .background(HomiesBlackSurface)
-                            .statusBarsPadding()
-                            .padding(horizontal = 16.dp, vertical = 12.dp),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        Surface(
-                            color = if (expertPanelSubTab == 0) HomiesPrimary else HomiesSurfaceGray,
-                            shape = RoundedCornerShape(12.dp),
-                            modifier = Modifier
-                                .weight(1f)
-                                .clickable { expertPanelSubTab = 0 }
-                        ) {
-                            Box(modifier = Modifier.padding(vertical = 10.dp), contentAlignment = Alignment.Center) {
-                                androidx.compose.material3.Text(
-                                    text = "Experts",
-                                    color = HomiesWhite,
-                                    fontWeight = androidx.compose.ui.text.font.FontWeight.Bold
-                                )
-                            }
-                        }
-                        Surface(
-                            color = if (expertPanelSubTab == 1) HomiesPrimary else HomiesSurfaceGray,
-                            shape = RoundedCornerShape(12.dp),
-                            modifier = Modifier
-                                .weight(1f)
-                                .clickable { expertPanelSubTab = 1 }
-                        ) {
-                            Box(modifier = Modifier.padding(vertical = 10.dp), contentAlignment = Alignment.Center) {
-                                androidx.compose.material3.Text(
-                                    text = "Live Groups",
-                                    color = HomiesWhite,
-                                    fontWeight = androidx.compose.ui.text.font.FontWeight.Bold
-                                )
-                            }
-                        }
-                    }
-
-                    if (expertPanelSubTab == 0) {
-                        ChatListScreen(onOpenConversation = onOpenChatWindow)
-                    } else {
-                        com.homies.men.ui.screens.groups.GroupsScreen(
-                            onJoinGroup = { room ->
-                                onOpenChatWindow(room.id, room.title, null, "Groups")
-                            }
-                        )
-                    }
-                }
-            }
+            DashboardTab.ExpertPanel -> ExpertsHostScreen(
+                onOpenWallet = onOpenWallet,
+                onBottomBarVisibilityChange = { visible -> showBottomBar = visible }
+            )
         }
 
-        Box(
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth()
-        ) {
+        if (showBottomBar) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+            ) {
             // 1. Bottom Surface Panel
             Surface(
                 color = BottomNavSurface,
@@ -289,6 +238,7 @@ fun MainTabScreen(
                     modifier = Modifier.size(if (isHelpSelected) 30.dp else 28.dp)
                 )
             }
+        }
         }
     }
 }

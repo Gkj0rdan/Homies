@@ -16,7 +16,7 @@ enum class StorySection(
         headerSubtitle = "Curated learning for career, finance & personal growth."
     ),
     INTERVIEWS(
-        title = "Interviews",
+        title = "Podcasts",
         subtitle = "Real conversations with changemakers.",
         headerSubtitle = "Podcasts, expert talks, and real-life experiences."
     ),

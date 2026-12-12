@@ -82,7 +82,7 @@ fun FeedVideoPlayer(
     val lifecycleOwner = LocalLifecycleOwner.current
 
     var detectedAspectRatio by remember(videoUrl) {
-        mutableFloatStateOf((initialAspectRatio ?: (16f / 9f)).coerceIn(0.65f, 2.2f))
+        mutableFloatStateOf((initialAspectRatio ?: (16f / 9f)).coerceIn(1.33f, 2.2f))
     }
     var isCurrentlyPlaying by remember(videoUrl) { mutableStateOf(false) }
     var isBuffering by remember(videoUrl) { mutableStateOf(false) }
@@ -107,8 +107,9 @@ fun FeedVideoPlayer(
         val listener = object : Player.Listener {
             override fun onVideoSizeChanged(videoSize: VideoSize) {
                 if (videoSize.width > 0 && videoSize.height > 0) {
-                    detectedAspectRatio = (videoSize.width.toFloat() / videoSize.height.toFloat())
-                        .coerceIn(0.65f, 2.2f)
+                    val natural = videoSize.width.toFloat() / videoSize.height.toFloat()
+                    // Keep inline feed player horizontal (16:9 for portrait/square sources, natural ratio for landscape)
+                    detectedAspectRatio = if (natural < 1.25f) 16f / 9f else natural.coerceIn(1.33f, 2.2f)
                 }
             }
 

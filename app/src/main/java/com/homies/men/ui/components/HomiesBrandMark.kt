@@ -1,11 +1,13 @@
 package com.homies.men.ui.components
 
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -16,12 +18,80 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.PlatformTextStyle
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.homies.men.R
+import com.homies.men.ui.theme.HomiesSoftGrey
+
+/**
+ * Shared top-left header brand lockup used identically across Social, Evolve, and Seek Help
+ * so the icon, "Homies®", and "Men Ki Baat" never jump positions or change size across tabs.
+ */
+@Composable
+fun HomiesTopBarBrand(
+    modifier: Modifier = Modifier,
+    onClick: (() -> Unit)? = null
+) {
+    val rowModifier = if (onClick != null) {
+        modifier.clickable(onClick = onClick)
+    } else {
+        modifier
+    }
+
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = rowModifier
+    ) {
+        Image(
+            painter = painterResource(id = R.drawable.ic_homies_emblem),
+            contentDescription = "Homies",
+            modifier = Modifier.size(38.dp)
+        )
+        Spacer(modifier = Modifier.width(9.dp))
+        Column(verticalArrangement = Arrangement.Center) {
+            Row(verticalAlignment = Alignment.Top) {
+                Text(
+                    text = "Homies",
+                    color = Color.White,
+                    fontSize = 23.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = 0.2.sp,
+                    style = TextStyle(
+                        lineHeight = 23.sp,
+                        platformStyle = PlatformTextStyle(includeFontPadding = false)
+                    )
+                )
+                Text(
+                    text = "\u00AE",
+                    color = Color.White,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    style = TextStyle(
+                        lineHeight = 10.sp,
+                        platformStyle = PlatformTextStyle(includeFontPadding = false)
+                    ),
+                    modifier = Modifier.padding(top = 2.dp, start = 1.dp)
+                )
+            }
+            Text(
+                text = "Men Ki Baat",
+                color = HomiesSoftGrey,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Medium,
+                style = TextStyle(
+                    lineHeight = 12.sp,
+                    platformStyle = PlatformTextStyle(includeFontPadding = false)
+                ),
+                modifier = Modifier.offset(y = (-1).dp)
+            )
+        }
+    }
+}
 
 @Composable
 fun HomiesBrandMark(
