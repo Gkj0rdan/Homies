@@ -2,6 +2,7 @@ package com.homies.men.ui.screens.experts
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -95,6 +96,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -105,6 +107,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import coil.compose.AsyncImage
+import com.homies.men.R
 import com.homies.men.data.model.ExpertUser
 import com.homies.men.data.model.StartConsultationRequest
 import com.homies.men.data.remote.HomiesApiService
@@ -119,7 +122,9 @@ import com.homies.men.ui.theme.HomiesHashtagBg
 import com.homies.men.ui.theme.HomiesNavyBg
 import com.homies.men.ui.theme.HomiesNavyBorder
 import com.homies.men.ui.theme.HomiesNavyCard
+import com.homies.men.ui.theme.HomiesOnAccent
 import com.homies.men.ui.theme.HomiesSoftGrey
+import com.homies.men.ui.theme.HomiesThemeManager
 import com.homies.men.ui.theme.HomiesWhite
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.delay
@@ -577,45 +582,124 @@ private fun ExpertsHomeScreen(
             modifier = Modifier.fillMaxSize()
         ) {
             LazyColumn(
-                contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 4.dp, bottom = 118.dp),
+                contentPadding = PaddingValues(top = 0.dp, bottom = 118.dp),
                 verticalArrangement = Arrangement.spacedBy(18.dp)
             ) {
-                // Main Heading + Subtitle + Search Bar
+                // Hero Banner matching Seek Help layout pattern (EXPERTS + subtext + search panel over image)
                 item {
-                    Column {
-                        Text(
-                            text = "Experts",
-                            color = HomiesWhite,
-                            fontSize = 28.sp,
-                            fontWeight = FontWeight.Bold
+                    val heroDarkScrim = Color(0xFF061426)
+                    val isDark = HomiesThemeManager.isDarkMode
+                    Box(
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Image(
+                            painter = painterResource(id = R.drawable.experts_hero_bg),
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            alignment = Alignment.CenterEnd,
+                            modifier = Modifier.matchParentSize()
                         )
-                        Spacer(Modifier.height(2.dp))
-                        Text(
-                            text = "Find the right professional support.",
-                            color = HomiesSoftGrey,
-                            fontSize = 13.sp
-                        )
-                        Spacer(Modifier.height(14.dp))
-                        OutlinedTextField(
-                            value = searchQuery,
-                            onValueChange = { searchQuery = it },
-                            placeholder = { Text("Search experts or topics", color = HomiesSoftGrey, fontSize = 14.sp) },
-                            singleLine = true,
-                            leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = HomiesSoftGrey) },
-                            trailingIcon = {
-                                if (searchQuery.isNotBlank()) {
-                                    Icon(
-                                        imageVector = Icons.Default.Close,
-                                        contentDescription = "Clear",
-                                        tint = HomiesSoftGrey,
-                                        modifier = Modifier.clickable { searchQuery = "" }
+
+                        // Vertical scrim: moody navy behind text, smooth fade into HomiesNavyBg at bottom
+                        Box(
+                            modifier = Modifier
+                                .matchParentSize()
+                                .background(
+                                    Brush.verticalGradient(
+                                        colorStops = arrayOf(
+                                            0.0f to heroDarkScrim.copy(alpha = 0.82f),
+                                            0.18f to Color.Transparent,
+                                            0.64f to heroDarkScrim.copy(alpha = 0.42f),
+                                            0.86f to HomiesNavyBg.copy(alpha = 0.90f),
+                                            1.0f to HomiesNavyBg
+                                        )
                                     )
-                                }
-                            },
-                            shape = RoundedCornerShape(14.dp),
-                            colors = expertsTextFieldColors(),
-                            modifier = Modifier.fillMaxWidth()
+                                )
                         )
+
+                        // Left-to-right scrim: crisp readability on left while keeping counselor on right vivid
+                        Box(
+                            modifier = Modifier
+                                .matchParentSize()
+                                .background(
+                                    Brush.horizontalGradient(
+                                        colorStops = arrayOf(
+                                            0.0f to heroDarkScrim.copy(alpha = 0.85f),
+                                            0.42f to heroDarkScrim.copy(alpha = 0.48f),
+                                            0.64f to Color.Transparent,
+                                            1.0f to Color.Transparent
+                                        )
+                                    )
+                                )
+                        )
+
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(start = 18.dp, end = 18.dp, top = 10.dp, bottom = 6.dp)
+                        ) {
+                            Text(
+                                text = "EXPERTS",
+                                color = HomiesOnAccent.copy(alpha = 0.92f),
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                letterSpacing = 4.5.sp
+                            )
+                            Spacer(Modifier.height(5.dp))
+                            Box(
+                                modifier = Modifier
+                                    .width(52.dp)
+                                    .height(3.dp)
+                                    .clip(RoundedCornerShape(50))
+                                    .background(Color(0xFF16C9E8))
+                            )
+                            Spacer(Modifier.height(12.dp))
+                            Text(
+                                text = "Find the right\nprofessional support.",
+                                color = HomiesOnAccent,
+                                fontSize = 27.sp,
+                                lineHeight = 32.sp,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.fillMaxWidth(0.62f)
+                            )
+                            Spacer(Modifier.height(8.dp))
+                            Text(
+                                text = "Verified counsellors, legal, financial,\nand wellness experts ready to help.",
+                                color = Color(0xFFD5E3F3),
+                                fontSize = 13.sp,
+                                lineHeight = 18.sp,
+                                modifier = Modifier.fillMaxWidth(0.62f)
+                            )
+                            Spacer(Modifier.height(18.dp))
+                            OutlinedTextField(
+                                value = searchQuery,
+                                onValueChange = { searchQuery = it },
+                                placeholder = { Text("Search experts or topics", color = HomiesSoftGrey, fontSize = 14.sp) },
+                                singleLine = true,
+                                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = HomiesSoftGrey) },
+                                trailingIcon = {
+                                    if (searchQuery.isNotBlank()) {
+                                        Icon(
+                                            imageVector = Icons.Default.Close,
+                                            contentDescription = "Clear",
+                                            tint = HomiesSoftGrey,
+                                            modifier = Modifier.clickable { searchQuery = "" }
+                                        )
+                                    }
+                                },
+                                shape = RoundedCornerShape(14.dp),
+                                colors = OutlinedTextFieldDefaults.colors(
+                                    focusedBorderColor = HomiesElectricBlue,
+                                    unfocusedBorderColor = HomiesNavyBorder,
+                                    focusedContainerColor = HomiesNavyCard.copy(alpha = if (isDark) 0.90f else 0.97f),
+                                    unfocusedContainerColor = HomiesNavyCard.copy(alpha = if (isDark) 0.86f else 0.95f),
+                                    focusedTextColor = HomiesWhite,
+                                    unfocusedTextColor = HomiesWhite,
+                                    cursorColor = HomiesElectricBlue
+                                ),
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
                     }
                 }
 
@@ -623,7 +707,9 @@ private fun ExpertsHomeScreen(
                 item {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 18.dp),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
@@ -658,7 +744,9 @@ private fun ExpertsHomeScreen(
                                     color = HomiesNavyCard,
                                     shape = RoundedCornerShape(14.dp),
                                     border = BorderStroke(1.dp, HomiesNavyBorder),
-                                    modifier = Modifier.fillMaxWidth()
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 18.dp)
                                 ) {
                                     Text(
                                         text = "No matching experts are online right now. Tap View All to browse all verified professionals.",
@@ -669,7 +757,10 @@ private fun ExpertsHomeScreen(
                                 }
                             }
                             else -> {
-                                LazyRow(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                                LazyRow(
+                                    contentPadding = PaddingValues(horizontal = 18.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(14.dp)
+                                ) {
                                     items(liveExperts.take(8), key = { it.id }) { expert ->
                                         Column(
                                             horizontalAlignment = Alignment.CenterHorizontally,
@@ -728,6 +819,7 @@ private fun ExpertsHomeScreen(
                         border = BorderStroke(1.dp, HomiesNavyBorder),
                         modifier = Modifier
                             .fillMaxWidth()
+                            .padding(horizontal = 18.dp)
                             .clickable(onClick = onOpenDiscovery)
                     ) {
                         Row(
@@ -778,7 +870,7 @@ private fun ExpertsHomeScreen(
                                 Icon(
                                     imageVector = Icons.AutoMirrored.Filled.ArrowForward,
                                     contentDescription = "Get a Recommendation",
-                                    tint = HomiesWhite,
+                                    tint = HomiesOnAccent,
                                     modifier = Modifier.size(18.dp)
                                 )
                             }
@@ -788,7 +880,10 @@ private fun ExpertsHomeScreen(
 
                 // Section C — Browse by Category (Secondary)
                 item {
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Column(
+                        modifier = Modifier.padding(horizontal = 18.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,

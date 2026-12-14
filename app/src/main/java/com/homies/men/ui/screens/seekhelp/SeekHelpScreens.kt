@@ -2,7 +2,12 @@ package com.homies.men.ui.screens.seekhelp
 
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
+import android.provider.OpenableColumns
+import android.webkit.MimeTypeMap
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
@@ -17,9 +22,11 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -31,15 +38,21 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.automirrored.outlined.Send
 import androidx.compose.material.icons.filled.AccountBalanceWallet
+import androidx.compose.material.icons.filled.AttachFile
 import androidx.compose.material.icons.filled.Balance
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.BookmarkBorder
@@ -59,6 +72,8 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Work
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
+import androidx.compose.material.icons.outlined.Description
+import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -81,12 +96,14 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -100,6 +117,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.core.content.FileProvider
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -109,9 +129,11 @@ import com.homies.men.data.local.TokenManager
 import com.homies.men.data.model.Comment
 import com.homies.men.data.model.CreateCommentRequest
 import com.homies.men.data.model.CreatePostRequest
+import com.homies.men.data.model.MediaAttachment
 import com.homies.men.data.model.Post
 import com.homies.men.data.model.PostType
 import com.homies.men.data.model.User
+import com.homies.men.data.remote.DemoModeConfig
 import com.homies.men.data.remote.HomiesApiService
 import com.homies.men.ui.components.HomiesTopBarBrand
 import com.homies.men.ui.components.ToastManager
@@ -123,11 +145,17 @@ import com.homies.men.ui.theme.HomiesHashtagBg
 import com.homies.men.ui.theme.HomiesNavyBg
 import com.homies.men.ui.theme.HomiesNavyBorder
 import com.homies.men.ui.theme.HomiesNavyCard
+import com.homies.men.ui.theme.HomiesOnAccent
 import com.homies.men.ui.theme.HomiesSoftGrey
+import com.homies.men.ui.theme.HomiesThemeManager
 import com.homies.men.ui.theme.HomiesWhite
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import okhttp3.MediaType.Companion.toMediaTypeOrNull
+import okhttp3.MultipartBody
+import okhttp3.RequestBody.Companion.asRequestBody
+import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -221,6 +249,115 @@ class SeekHelpViewModel @Inject constructor(
     var isCareTeamTyping by mutableStateOf(false)
         private set
 
+    // Tell Us attachments (images & documents)
+    val attachedMedia = mutableStateListOf<MediaAttachment>()
+    val attachedFileNames = mutableStateMapOf<String, String>()
+    var isUploadingMedia by mutableStateOf(false)
+        private set
+
+    fun uploadAttachments(context: Context, uris: List<Uri>) {
+        if (uris.isEmpty()) return
+        val remaining = (5 - attachedMedia.size).coerceAtLeast(0)
+        if (remaining == 0) {
+            toastManager.show("You can attach up to 5 files per post.", ToastType.Error)
+            return
+        }
+        viewModelScope.launch {
+            isUploadingMedia = true
+            try {
+                val picked = uris.take(remaining)
+                if (DemoModeConfig.isOfflineDemoEnabled) {
+                    picked.forEachIndexed { idx, uri ->
+                        val mime = context.contentResolver.getType(uri) ?: "application/octet-stream"
+                        val displayName = resolveUriDisplayName(context, uri, mime, idx)
+                        val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                        if (bytes != null) {
+                            val safeName = displayName.replace(Regex("[^A-Za-z0-9._-]"), "_")
+                            val cacheFile = File(context.cacheDir, "seekhelp_${System.currentTimeMillis()}_${idx}_$safeName")
+                            cacheFile.writeBytes(bytes)
+                            val localUri = Uri.fromFile(cacheFile).toString()
+                            val mediaType = when {
+                                mime.startsWith("image/") -> "image"
+                                mime.startsWith("video/") -> "video"
+                                else -> "document"
+                            }
+                            if (attachedMedia.size < 5) {
+                                attachedMedia.add(MediaAttachment(type = mediaType, uri = localUri))
+                                attachedFileNames[localUri] = displayName
+                            }
+                        }
+                    }
+                    return@launch
+                }
+
+                val tempFiles = mutableListOf<File>()
+                val nameByIndex = mutableListOf<String>()
+                val parts = picked.mapIndexedNotNull { idx, uri ->
+                    val mime = context.contentResolver.getType(uri) ?: "application/octet-stream"
+                    val displayName = resolveUriDisplayName(context, uri, mime, idx)
+                    val safeName = displayName.replace(Regex("[^A-Za-z0-9._-]"), "_")
+                    val tempFile = File(context.cacheDir, "upload_${System.currentTimeMillis()}_${idx}_$safeName")
+                    val copied = context.contentResolver.openInputStream(uri)?.use { input ->
+                        tempFile.outputStream().use { output -> input.copyTo(output) }
+                        true
+                    } ?: false
+                    if (!copied) return@mapIndexedNotNull null
+                    tempFiles.add(tempFile)
+                    nameByIndex.add(displayName)
+                    val body = tempFile.asRequestBody(mime.toMediaTypeOrNull())
+                    MultipartBody.Part.createFormData("files", safeName, body)
+                }
+
+                val resp = try {
+                    api.uploadMediaFiles(parts)
+                } finally {
+                    tempFiles.forEach { runCatching { it.delete() } }
+                }
+                val files = resp.body()?.data?.files.orEmpty()
+                if (resp.isSuccessful && files.isNotEmpty()) {
+                    files.forEachIndexed { idx, file ->
+                        val remoteUrl = file.url ?: file.path ?: ""
+                        val mime = file.mimetype ?: file.mime ?: "application/octet-stream"
+                        val mediaType = when {
+                            mime.startsWith("image/") -> "image"
+                            mime.startsWith("video/") -> "video"
+                            else -> "document"
+                        }
+                        if (remoteUrl.isNotBlank() && attachedMedia.size < 5) {
+                            attachedMedia.add(MediaAttachment(type = mediaType, uri = remoteUrl))
+                            attachedFileNames[remoteUrl] = file.filename?.takeIf { it.isNotBlank() }
+                                ?: nameByIndex.getOrNull(idx)
+                                ?: "Attachment"
+                        }
+                    }
+                } else {
+                    val errMsg = when (resp.code()) {
+                        401 -> "Session expired. Please log out and sign in again."
+                        413 -> "File is too large for upload."
+                        else -> resp.body()?.message ?: "Unable to upload attachments (${resp.code()})."
+                    }
+                    toastManager.show(errMsg, ToastType.Error)
+                }
+            } catch (e: Exception) {
+                toastManager.show(e.message ?: "Attachment upload failed.", ToastType.Error)
+            } finally {
+                isUploadingMedia = false
+            }
+        }
+    }
+
+    fun removeAttachmentAt(index: Int) {
+        if (index in attachedMedia.indices) {
+            val removed = attachedMedia.removeAt(index)
+            attachedFileNames.remove(removed.uri)
+        }
+    }
+
+    fun clearAttachments() {
+        attachedMedia.clear()
+        attachedFileNames.clear()
+    }
+
     private var currentPage = 1
     private var totalPages = 1
 
@@ -289,11 +426,13 @@ class SeekHelpViewModel @Inject constructor(
                         type = PostType.HELP.name,
                         title = title.trim().takeIf { it.isNotBlank() },
                         content = content.trim(),
+                        media = attachedMedia.toList(),
                         hashtags = tags,
                         isAnonymous = true
                     )
                 )
                 if (resp.isSuccessful) {
+                    clearAttachments()
                     toastManager.show("Your post is now live in Community Discussions.", ToastType.Success)
                     loadDiscussions(refresh = true)
                     onSuccess()
@@ -702,73 +841,147 @@ private fun SeekHelpHomeScreen(
         ) {
             LazyColumn(
                 state = listState,
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 118.dp),
+                contentPadding = PaddingValues(top = 0.dp, bottom = 118.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                // Hero Prompt + Tell Us CTA
+                // Hero Prompt + Tell Us CTA with atmospheric background image
                 item {
-                    Column(
+                    val heroDarkScrim = Color(0xFF061426)
+                    Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(vertical = 4.dp)
                     ) {
-                        Text(
-                            text = "Seek Help",
-                            color = HomiesWhite,
-                            fontSize = 28.sp,
-                            fontWeight = FontWeight.Bold
+                        Image(
+                            painter = painterResource(id = R.drawable.seek_help_hero_bg),
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            alignment = Alignment.CenterEnd,
+                            modifier = Modifier.matchParentSize()
                         )
-                        Spacer(Modifier.height(4.dp))
-                        Text(
-                            text = "Let us know what you feel.",
-                            color = Color(0xFFE0ECF8),
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                        Spacer(Modifier.height(2.dp))
-                        Text(
-                            text = "Sometimes sharing what's on your mind makes a difference.",
-                            color = HomiesSoftGrey,
-                            fontSize = 13.sp,
-                            lineHeight = 19.sp
-                        )
-                        Spacer(Modifier.height(16.dp))
 
-                        // Prominent Tell Us Pill Button
+                        // Vertical scrim: keeps hero moody behind text & fades into HomiesNavyBg at bottom
                         Box(
                             modifier = Modifier
-                                .fillMaxWidth()
-                                .height(52.dp)
-                                .clip(RoundedCornerShape(50))
+                                .matchParentSize()
                                 .background(
-                                    Brush.horizontalGradient(listOf(HomiesCyan, HomiesElectricBlue))
+                                    Brush.verticalGradient(
+                                        colorStops = arrayOf(
+                                            0.0f to heroDarkScrim.copy(alpha = 0.85f),
+                                            0.18f to Color.Transparent,
+                                            0.68f to heroDarkScrim.copy(alpha = 0.35f),
+                                            0.88f to HomiesNavyBg.copy(alpha = 0.88f),
+                                            1.0f to HomiesNavyBg
+                                        )
+                                    )
                                 )
-                                .clickable(onClick = onTapTellUs),
-                            contentAlignment = Alignment.Center
+                        )
+
+                        // Horizontal scrim: keeps left typography crisp while keeping right subject vivid
+                        Box(
+                            modifier = Modifier
+                                .matchParentSize()
+                                .background(
+                                    Brush.horizontalGradient(
+                                        colorStops = arrayOf(
+                                            0.0f to heroDarkScrim.copy(alpha = 0.85f),
+                                            0.42f to heroDarkScrim.copy(alpha = 0.48f),
+                                            0.68f to Color.Transparent,
+                                            1.0f to Color.Transparent
+                                        )
+                                    )
+                                )
+                        )
+
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(start = 18.dp, end = 18.dp, top = 12.dp, bottom = 10.dp)
                         ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.Center
+                            Text(
+                                text = "SEEK HELP",
+                                color = HomiesOnAccent.copy(alpha = 0.92f),
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                letterSpacing = 4.5.sp
+                            )
+                            Spacer(Modifier.height(6.dp))
+                            Box(
+                                modifier = Modifier
+                                    .width(52.dp)
+                                    .height(3.dp)
+                                    .clip(RoundedCornerShape(50))
+                                    .background(Color(0xFF16C9E8))
+                            )
+                            Spacer(Modifier.height(16.dp))
+                            Text(
+                                text = "Let us know\nwhat you feel.",
+                                color = HomiesOnAccent,
+                                fontSize = 31.sp,
+                                lineHeight = 36.sp,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.fillMaxWidth(0.68f)
+                            )
+                            Spacer(Modifier.height(10.dp))
+                            Text(
+                                text = "Sometimes sharing what's on\nyour mind makes a difference.",
+                                color = Color(0xFFD5E3F3),
+                                fontSize = 13.5.sp,
+                                lineHeight = 19.sp,
+                                modifier = Modifier.fillMaxWidth(0.66f)
+                            )
+                            Spacer(Modifier.height(22.dp))
+
+                            // Prominent Glowing Tell Us Pill Button
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(54.dp)
+                                    .shadow(
+                                        elevation = 16.dp,
+                                        shape = RoundedCornerShape(50),
+                                        ambientColor = HomiesCyan,
+                                        spotColor = HomiesElectricBlue
+                                    )
+                                    .clip(RoundedCornerShape(50))
+                                    .background(
+                                        Brush.horizontalGradient(
+                                            listOf(HomiesCyan, HomiesElectricBlue, Color(0xFF0091FF))
+                                        )
+                                    )
+                                    .border(
+                                        width = 1.dp,
+                                        color = Color.White.copy(alpha = 0.25f),
+                                        shape = RoundedCornerShape(50)
+                                    )
+                                    .clickable(onClick = onTapTellUs),
+                                contentAlignment = Alignment.Center
                             ) {
-                                Icon(
-                                    imageVector = Icons.Default.Edit,
-                                    contentDescription = null,
-                                    tint = HomiesWhite,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                Spacer(Modifier.width(8.dp))
-                                Text(
-                                    text = "Tell Us",
-                                    color = HomiesWhite,
-                                    fontSize = 16.sp,
-                                    fontWeight = FontWeight.Bold
-                                )
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Edit,
+                                        contentDescription = null,
+                                        tint = HomiesOnAccent,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                    Spacer(Modifier.width(8.dp))
+                                    Text(
+                                        text = "Tell Us",
+                                        color = HomiesOnAccent,
+                                        fontSize = 17.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
                             }
                         }
+                    }
+                }
 
-                        Spacer(Modifier.height(14.dp))
-
-                        // Talk to Homies Care Team Banner (below Tell Us, above category chips)
+                // Talk to Homies Care Team Banner (below Hero, above category chips)
+                item {
+                    Box(modifier = Modifier.padding(horizontal = 16.dp)) {
                         TalkToHomiesBannerCard(onClick = onOpenCareTeam)
                     }
                 }
@@ -776,6 +989,7 @@ private fun SeekHelpHomeScreen(
                 // Optional Concern Category Shortcuts
                 item {
                     LazyRow(
+                        contentPadding = PaddingValues(horizontal = 16.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {
@@ -789,7 +1003,7 @@ private fun SeekHelpHomeScreen(
                             ) {
                                 Text(
                                     text = "All",
-                                    color = if (allSelected) HomiesWhite else HomiesSoftGrey,
+                                    color = if (allSelected) HomiesOnAccent else HomiesSoftGrey,
                                     fontSize = 12.sp,
                                     fontWeight = if (allSelected) FontWeight.Bold else FontWeight.Medium,
                                     modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp)
@@ -808,7 +1022,7 @@ private fun SeekHelpHomeScreen(
                             ) {
                                 Text(
                                     text = topic,
-                                    color = if (isSelected) HomiesWhite else HomiesSoftGrey,
+                                    color = if (isSelected) HomiesOnAccent else HomiesSoftGrey,
                                     fontSize = 12.sp,
                                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                                     modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp)
@@ -823,7 +1037,7 @@ private fun SeekHelpHomeScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(top = 6.dp),
+                            .padding(start = 16.dp, end = 16.dp, top = 6.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -882,7 +1096,7 @@ private fun SeekHelpHomeScreen(
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(vertical = 32.dp),
+                                    .padding(horizontal = 16.dp, vertical = 32.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally
                             ) {
                                 Text(
@@ -908,7 +1122,7 @@ private fun SeekHelpHomeScreen(
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(vertical = 40.dp),
+                                    .padding(horizontal = 16.dp, vertical = 40.dp),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text(
@@ -962,325 +1176,733 @@ private fun SeekHelpDiscussionCard(
 
     Surface(
         color = HomiesNavyCard,
-        shape = RoundedCornerShape(16.dp),
-        border = BorderStroke(1.dp, HomiesNavyBorder),
+        shape = RoundedCornerShape(0.dp),
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
     ) {
-        Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    AnonymousBadgeAvatar(size = 30.dp)
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        text = "Anonymous Member",
-                        color = HomiesWhite,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.SemiBold
+        Column(modifier = Modifier.fillMaxWidth()) {
+            HorizontalDivider(color = HomiesNavyBorder.copy(alpha = 0.45f))
+
+            val imageMedia = post.media.filter { it.type.startsWith("image", ignoreCase = true) }
+            val docMedia = post.media.filterNot { it.type.startsWith("image", ignoreCase = true) }
+
+            // A & Media: If post has images, show full-width Social-style media with overlaid header
+            if (imageMedia.isNotEmpty()) {
+                Box(modifier = Modifier.fillMaxWidth()) {
+                    SeekHelpImageMediaGallery(
+                        images = imageMedia,
+                        edgeToEdge = true
+                    )
+
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .align(Alignment.TopCenter)
+                            .background(
+                                Brush.verticalGradient(
+                                    colorStops = arrayOf(
+                                        0.0f to Color.Black.copy(alpha = 0.75f),
+                                        0.68f to Color.Black.copy(alpha = 0.38f),
+                                        1.0f to Color.Transparent
+                                    )
+                                )
+                            )
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                AnonymousBadgeAvatar(size = 40.dp)
+                                Spacer(Modifier.width(10.dp))
+                                Column {
+                                    Text(
+                                        text = "Anonymous Member",
+                                        color = HomiesOnAccent,
+                                        fontSize = 15.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    Text(
+                                        text = post.createdAt.take(10).ifBlank { "Just now" },
+                                        color = Color(0xFFE0ECF8),
+                                        fontSize = 12.sp
+                                    )
+                                }
+                            }
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                                contentDescription = "Open discussion",
+                                tint = HomiesOnAccent,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
+                }
+            } else {
+                // A. Standard Header (matches SocialPostCard hierarchy)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        AnonymousBadgeAvatar(size = 40.dp)
+                        Spacer(Modifier.width(10.dp))
+                        Column {
+                            Text(
+                                text = "Anonymous Member",
+                                color = HomiesWhite,
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = post.createdAt.take(10).ifBlank { "Just now" },
+                                color = HomiesSoftGrey,
+                                fontSize = 12.sp
+                            )
+                        }
+                    }
+
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                        contentDescription = "Open discussion",
+                        tint = HomiesSoftGrey,
+                        modifier = Modifier.size(18.dp)
                     )
                 }
-                Text(
-                    text = post.createdAt.take(10).ifBlank { "Just now" },
-                    color = HomiesSoftGrey,
-                    fontSize = 11.sp
-                )
             }
 
-            Text(
-                text = displayTitle,
-                color = HomiesWhite,
-                fontSize = 16.sp,
-                fontWeight = FontWeight.Bold,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
+            // B. Discussion Content + Interactive Document Attachments
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(
+                        start = 14.dp,
+                        end = 14.dp,
+                        top = if (imageMedia.isNotEmpty()) 12.dp else 0.dp,
+                        bottom = 12.dp
+                    ),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(
+                    text = displayTitle,
+                    color = HomiesWhite,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+
+                Text(
+                    text = post.content,
+                    color = HomiesSoftGrey,
+                    fontSize = 14.sp,
+                    lineHeight = 20.sp,
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis
+                )
+
+                if (docMedia.isNotEmpty()) {
+                    SeekHelpDocumentAttachmentsList(
+                        documents = docMedia
+                    )
+                }
+            }
+
+            HorizontalDivider(
+                color = HomiesNavyBorder.copy(alpha = 0.45f),
+                modifier = Modifier.padding(horizontal = 14.dp)
             )
 
-            Text(
-                text = post.content,
-                color = HomiesSoftGrey,
-                fontSize = 13.sp,
-                lineHeight = 19.sp,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
-
+            // C. Action Row (matches SocialPostCard action bar)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = 4.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                    .padding(horizontal = 8.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(18.dp)
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.clickable {
+                    modifier = Modifier
+                        .weight(1f)
+                        .clickable {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             onPatClick()
                         }
-                    ) {
-                        Icon(
-                            imageVector = if (post.isPatted) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
-                            contentDescription = "Pat",
-                            tint = if (post.isPatted) HomiesCyan else HomiesSoftGrey,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Spacer(Modifier.width(5.dp))
-                        Text(
-                            text = "${post.pats} Pats",
-                            color = if (post.isPatted) HomiesWhite else HomiesSoftGrey,
-                            fontSize = 12.sp
-                        )
-                    }
-
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = Icons.Outlined.ChatBubbleOutline,
-                            contentDescription = "Comments",
-                            tint = HomiesSoftGrey,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Spacer(Modifier.width(5.dp))
-                        Text(
-                            text = "${post.totalComments} Comments",
-                            color = HomiesSoftGrey,
-                            fontSize = 12.sp
-                        )
-                    }
+                        .padding(vertical = 4.dp),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = if (post.isPatted) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                        contentDescription = "Pat",
+                        tint = if (post.isPatted) HomiesCyan else HomiesSoftGrey,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        text = "${post.pats} Pats",
+                        color = if (post.isPatted) HomiesWhite else HomiesSoftGrey,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Medium
+                    )
                 }
 
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.ArrowForward,
-                    contentDescription = "Open discussion",
-                    tint = HomiesSoftGrey,
-                    modifier = Modifier.size(18.dp)
-                )
+                Row(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clickable(onClick = onClick)
+                        .padding(vertical = 4.dp),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.ChatBubbleOutline,
+                        contentDescription = "Comments",
+                        tint = HomiesSoftGrey,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        text = "${post.totalComments} Comments",
+                        color = HomiesSoftGrey,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Medium
+                    )
+                }
             }
         }
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun TellUsScreen(
     viewModel: SeekHelpViewModel,
     onBack: () -> Unit,
     onPublished: () -> Unit
 ) {
-    var title by remember { mutableStateOf("") }
     var content by remember { mutableStateOf("") }
     var selectedTopic by remember { mutableStateOf<String?>(null) }
 
-    val canPublish = content.isNotBlank() && !viewModel.isSubmitting
+    val context = LocalContext.current
+    val isDark = HomiesThemeManager.isDarkMode
+    val canPublish = content.isNotBlank() && !viewModel.isSubmitting && !viewModel.isUploadingMedia
 
-    Column(
+    val imagePickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.GetMultipleContents()
+    ) { uris ->
+        if (uris.isNotEmpty()) {
+            viewModel.uploadAttachments(context, uris)
+        }
+    }
+
+    val documentPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenMultipleDocuments()
+    ) { uris ->
+        if (uris.isNotEmpty()) {
+            viewModel.uploadAttachments(context, uris)
+        }
+    }
+    val tellUsTopicGrid = remember {
+        listOf(
+            "Stress & Anxiety" to "Relationships",
+            "Family & Marriage" to "Career",
+            "Legal & Rights" to "Finances",
+            "Other" to null
+        )
+    }
+
+    Box(
         modifier = Modifier
             .fillMaxSize()
             .background(HomiesNavyBg)
-            .statusBarsPadding()
-            .navigationBarsPadding()
-            .imePadding()
-            .padding(horizontal = 18.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.SpaceBetween
     ) {
+        // Atmospheric full-bleed background in Dark Mode; clean Pearl White in Light Mode
+        if (isDark) {
+            Image(
+                painter = painterResource(id = R.drawable.tell_us_bg),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize()
+            )
+        }
+
         Column(
             modifier = Modifier
-                .weight(1f)
-                .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+                .fillMaxSize()
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .imePadding()
+                .padding(horizontal = 20.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.SpaceBetween
         ) {
-            Icon(
-                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
-                contentDescription = "Back",
-                tint = HomiesWhite,
+            Column(
                 modifier = Modifier
-                    .size(30.dp)
-                    .clickable(onClick = onBack)
-            )
+                    .weight(1f)
+                    .verticalScroll(rememberScrollState())
+            ) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = "Back",
+                    tint = HomiesWhite,
+                    modifier = Modifier
+                        .size(26.dp)
+                        .clickable(onClick = onBack)
+                )
 
-            Text(
-                text = "Tell Us",
-                color = HomiesWhite,
-                fontSize = 28.sp,
-                fontWeight = FontWeight.ExtraBold
-            )
+                Spacer(Modifier.height(14.dp))
 
-            Column {
+                Text(
+                    text = "Tell Us",
+                    color = HomiesWhite,
+                    fontSize = 32.sp,
+                    fontWeight = FontWeight.ExtraBold
+                )
+
+                Spacer(Modifier.height(16.dp))
+
                 Text(
                     text = "Share what's on your mind.",
                     color = HomiesWhite,
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.SemiBold
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold
                 )
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    text = "Write freely about what you're feeling, experiencing or dealing with.",
-                    color = HomiesSoftGrey,
-                    fontSize = 13.sp,
-                    lineHeight = 18.sp
+                    text = "Write freely about what you're feeling,\nexperiencing or dealing with.",
+                    color = if (isDark) Color(0xFFC8D7E8) else HomiesSoftGrey,
+                    fontSize = 14.sp,
+                    lineHeight = 20.sp
                 )
-            }
 
-            OutlinedTextField(
-                value = title,
-                onValueChange = { if (it.length <= 120) title = it },
-                placeholder = { Text("Headline (optional)", color = HomiesSoftGrey, fontSize = 14.sp) },
-                singleLine = true,
-                shape = RoundedCornerShape(14.dp),
-                colors = seekHelpTextFieldColors(),
-                modifier = Modifier.fillMaxWidth()
-            )
+                Spacer(Modifier.height(18.dp))
 
-            Surface(
-                color = HomiesNavyCard,
-                shape = RoundedCornerShape(16.dp),
-                border = BorderStroke(1.dp, HomiesNavyBorder),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(modifier = Modifier.padding(12.dp)) {
-                    OutlinedTextField(
-                        value = content,
-                        onValueChange = { if (it.length <= MAX_POST_CHARS) content = it },
-                        placeholder = { Text("Write your thoughts here...", color = HomiesSoftGrey) },
-                        minLines = 6,
-                        maxLines = 10,
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = Color.Transparent,
-                            unfocusedBorderColor = Color.Transparent,
-                            focusedContainerColor = Color.Transparent,
-                            unfocusedContainerColor = Color.Transparent,
-                            focusedTextColor = HomiesWhite,
-                            unfocusedTextColor = HomiesWhite,
-                            cursorColor = HomiesElectricBlue
-                        ),
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 8.dp, vertical = 4.dp),
-                        horizontalArrangement = Arrangement.End
-                    ) {
-                        Text(
-                            text = "${content.length} / $MAX_POST_CHARS",
-                            color = HomiesSoftGrey,
-                            fontSize = 12.sp
+                // Glassmorphic thoughts composer card (Dark) / Pearl elevated card (Light)
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(18.dp))
+                        .background(
+                            if (isDark) {
+                                Brush.verticalGradient(
+                                    listOf(
+                                        Color(0xFF0E233F).copy(alpha = 0.74f),
+                                        Color(0xFF08172B).copy(alpha = 0.86f)
+                                    )
+                                )
+                            } else {
+                                Brush.verticalGradient(listOf(HomiesNavyCard, HomiesNavyCard))
+                            }
                         )
-                    }
-                }
-            }
-
-            // Optional Topic Selection
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = "Choose a topic ",
-                    color = HomiesWhite,
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.SemiBold
-                )
-                Text(
-                    text = "(Optional)",
-                    color = HomiesSoftGrey,
-                    fontSize = 13.sp
-                )
-            }
-
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                SeekHelpTopics.forEach { topic ->
-                    val isSelected = selectedTopic == topic
-                    Surface(
-                        color = if (isSelected) HomiesElectricBlue else HomiesNavyCard,
-                        shape = RoundedCornerShape(50),
-                        border = BorderStroke(1.dp, if (isSelected) HomiesCyan else HomiesNavyBorder),
-                        modifier = Modifier.clickable {
-                            selectedTopic = if (isSelected) null else topic
-                        }
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Icon(
-                                imageVector = topicIconFor(topic),
-                                contentDescription = null,
-                                tint = if (isSelected) HomiesWhite else HomiesCyan,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Text(
-                                text = topic,
-                                color = HomiesWhite,
-                                fontSize = 13.sp,
-                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
-                            )
-                        }
-                    }
-                }
-            }
-
-            Spacer(Modifier.height(8.dp))
-        }
-
-        // Publish Post Button
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 8.dp, bottom = 12.dp)
-                .height(54.dp)
-                .clip(RoundedCornerShape(50))
-                .background(
-                    if (canPublish) {
-                        Brush.horizontalGradient(listOf(HomiesCyan, HomiesElectricBlue))
-                    } else {
-                        Brush.horizontalGradient(
-                            listOf(
-                                HomiesCyan.copy(alpha = 0.35f),
-                                HomiesElectricBlue.copy(alpha = 0.35f)
-                            )
+                        .border(
+                            width = 1.dp,
+                            brush = if (isDark) {
+                                Brush.verticalGradient(
+                                    listOf(
+                                        Color(0xFF5D8BB8).copy(alpha = 0.65f),
+                                        Color(0xFF284C75).copy(alpha = 0.45f)
+                                    )
+                                )
+                            } else {
+                                Brush.verticalGradient(listOf(HomiesNavyBorder, HomiesNavyBorder))
+                            },
+                            shape = RoundedCornerShape(18.dp)
                         )
-                    }
-                )
-                .clickable(enabled = canPublish) {
-                    viewModel.publishHelpPost(title, content, selectedTopic, onPublished)
-                },
-            contentAlignment = Alignment.Center
-        ) {
-            if (viewModel.isSubmitting) {
-                CircularProgressIndicator(color = HomiesWhite, strokeWidth = 2.5.dp, modifier = Modifier.size(22.dp))
-            } else {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.Center
                 ) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.Send,
-                        contentDescription = null,
-                        tint = HomiesWhite,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(Modifier.width(8.dp))
+                    Column(modifier = Modifier.padding(horizontal = 6.dp, vertical = 6.dp)) {
+                        OutlinedTextField(
+                            value = content,
+                            onValueChange = { if (it.length <= MAX_POST_CHARS) content = it },
+                            placeholder = {
+                                Text(
+                                    text = "Write your thoughts here...",
+                                    color = if (isDark) Color(0xFFB3C4D8) else HomiesSoftGrey,
+                                    fontSize = 15.sp
+                                )
+                            },
+                            minLines = 6,
+                            maxLines = 10,
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedBorderColor = Color.Transparent,
+                                unfocusedBorderColor = Color.Transparent,
+                                focusedContainerColor = Color.Transparent,
+                                unfocusedContainerColor = Color.Transparent,
+                                focusedTextColor = HomiesWhite,
+                                unfocusedTextColor = HomiesWhite,
+                                cursorColor = HomiesCyan
+                            ),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+
+                        if (viewModel.attachedMedia.isNotEmpty() || viewModel.isUploadingMedia) {
+                            LazyRow(
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                items(viewModel.attachedMedia.size) { idx ->
+                                    val attachment = viewModel.attachedMedia[idx]
+                                    val fileLabel = viewModel.attachedFileNames[attachment.uri]
+                                        ?: attachment.uri.substringAfterLast('/').ifBlank { "Attachment" }
+                                    if (attachment.type.startsWith("image", ignoreCase = true)) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(64.dp)
+                                                .clip(RoundedCornerShape(10.dp))
+                                                .border(1.dp, HomiesNavyBorder, RoundedCornerShape(10.dp))
+                                        ) {
+                                            AsyncImage(
+                                                model = attachment.resolvedUri,
+                                                contentDescription = fileLabel,
+                                                contentScale = ContentScale.Crop,
+                                                modifier = Modifier.fillMaxSize()
+                                            )
+                                            Box(
+                                                modifier = Modifier
+                                                    .align(Alignment.TopEnd)
+                                                    .padding(3.dp)
+                                                    .size(18.dp)
+                                                    .clip(CircleShape)
+                                                    .background(Color.Black.copy(alpha = 0.72f))
+                                                    .clickable { viewModel.removeAttachmentAt(idx) },
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Default.Close,
+                                                    contentDescription = "Remove attachment",
+                                                    tint = HomiesOnAccent,
+                                                    modifier = Modifier.size(12.dp)
+                                                )
+                                            }
+                                        }
+                                    } else {
+                                        Surface(
+                                            color = if (isDark) Color(0xFF102A45) else HomiesHashtagBg,
+                                            shape = RoundedCornerShape(10.dp),
+                                            border = BorderStroke(1.dp, HomiesNavyBorder)
+                                        ) {
+                                            Row(
+                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Outlined.Description,
+                                                    contentDescription = null,
+                                                    tint = HomiesCyan,
+                                                    modifier = Modifier.size(16.dp)
+                                                )
+                                                Text(
+                                                    text = fileLabel,
+                                                    color = HomiesWhite,
+                                                    fontSize = 12.sp,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                    modifier = Modifier.widthIn(max = 130.dp)
+                                                )
+                                                Icon(
+                                                    imageVector = Icons.Default.Close,
+                                                    contentDescription = "Remove document",
+                                                    tint = HomiesSoftGrey,
+                                                    modifier = Modifier
+                                                        .size(15.dp)
+                                                        .clickable { viewModel.removeAttachmentAt(idx) }
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+
+                                if (viewModel.isUploadingMedia) {
+                                    item {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                            modifier = Modifier.padding(horizontal = 6.dp)
+                                        ) {
+                                            CircularProgressIndicator(
+                                                color = HomiesCyan,
+                                                strokeWidth = 2.dp,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                            Text(
+                                                text = "Uploading...",
+                                                color = HomiesSoftGrey,
+                                                fontSize = 12.sp
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(start = 12.dp, end = 12.dp, bottom = 10.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Image,
+                                    contentDescription = "Attach image",
+                                    tint = if (isDark) Color(0xFFC5D5E6) else HomiesSoftGrey,
+                                    modifier = Modifier
+                                        .size(22.dp)
+                                        .clickable(enabled = !viewModel.isUploadingMedia) {
+                                            imagePickerLauncher.launch("image/*")
+                                        }
+                                )
+                                Icon(
+                                    imageVector = Icons.Default.AttachFile,
+                                    contentDescription = "Attach document",
+                                    tint = if (isDark) Color(0xFFC5D5E6) else HomiesSoftGrey,
+                                    modifier = Modifier
+                                        .size(21.dp)
+                                        .clickable(enabled = !viewModel.isUploadingMedia) {
+                                            documentPickerLauncher.launch(
+                                                arrayOf(
+                                                    "application/pdf",
+                                                    "application/msword",
+                                                    "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                                                    "text/plain",
+                                                    "application/vnd.ms-excel",
+                                                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                                                    "*/*"
+                                                )
+                                            )
+                                        }
+                                )
+                            }
+
+                            Text(
+                                text = "${String.format(Locale.US, "%,d", content.length)} / 1,000",
+                                color = if (isDark) Color(0xFFB3C4D8) else HomiesSoftGrey,
+                                fontSize = 13.sp
+                            )
+                        }
+                    }
+                }
+
+                Spacer(Modifier.height(20.dp))
+
+                // Optional Topic Selection
+                Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        text = "Publish Post",
+                        text = "Choose a topic ",
                         color = HomiesWhite,
                         fontSize = 16.sp,
                         fontWeight = FontWeight.Bold
                     )
+                    Text(
+                        text = "(Optional)",
+                        color = if (isDark) Color(0xFFA7BCD2) else HomiesSoftGrey,
+                        fontSize = 14.sp
+                    )
+                }
+
+                Spacer(Modifier.height(12.dp))
+
+                // 2-Column Glassmorphic Pill Grid
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    tellUsTopicGrid.forEach { (leftTopic, rightTopic) ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            TellUsTopicChip(
+                                topic = leftTopic,
+                                isSelected = selectedTopic == leftTopic,
+                                onClick = {
+                                    selectedTopic = if (selectedTopic == leftTopic) null else leftTopic
+                                },
+                                modifier = Modifier.weight(1f)
+                            )
+                            if (rightTopic != null) {
+                                TellUsTopicChip(
+                                    topic = rightTopic,
+                                    isSelected = selectedTopic == rightTopic,
+                                    onClick = {
+                                        selectedTopic = if (selectedTopic == rightTopic) null else rightTopic
+                                    },
+                                    modifier = Modifier.weight(1f)
+                                )
+                            } else {
+                                Spacer(modifier = Modifier.weight(1f))
+                            }
+                        }
+                    }
+                }
+
+                Spacer(Modifier.height(14.dp))
+            }
+
+            // Glowing Publish Post CTA Button
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 8.dp, bottom = 14.dp)
+                    .height(56.dp)
+                    .shadow(
+                        elevation = if (canPublish) 18.dp else 8.dp,
+                        shape = RoundedCornerShape(50),
+                        ambientColor = HomiesCyan,
+                        spotColor = HomiesElectricBlue
+                    )
+                    .clip(RoundedCornerShape(50))
+                    .background(
+                        if (canPublish) {
+                            Brush.horizontalGradient(
+                                listOf(Color(0xFF00D4FF), Color(0xFF0088FF), Color(0xFF0066FF))
+                            )
+                        } else {
+                            Brush.horizontalGradient(
+                                listOf(
+                                    Color(0xFF00D4FF).copy(alpha = 0.55f),
+                                    Color(0xFF0088FF).copy(alpha = 0.55f),
+                                    Color(0xFF0066FF).copy(alpha = 0.55f)
+                                )
+                            )
+                        }
+                    )
+                    .border(
+                        width = 1.dp,
+                        color = Color.White.copy(alpha = if (canPublish) 0.35f else 0.18f),
+                        shape = RoundedCornerShape(50)
+                    )
+                    .clickable(enabled = canPublish) {
+                        viewModel.publishHelpPost("", content, selectedTopic, onPublished)
+                    },
+                contentAlignment = Alignment.Center
+            ) {
+                if (viewModel.isSubmitting) {
+                    CircularProgressIndicator(
+                        color = HomiesOnAccent,
+                        strokeWidth = 2.5.dp,
+                        modifier = Modifier.size(22.dp)
+                    )
+                } else {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Outlined.Send,
+                            contentDescription = null,
+                            tint = HomiesOnAccent,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Spacer(Modifier.width(10.dp))
+                        Text(
+                            text = "Publish Post",
+                            color = HomiesOnAccent,
+                            fontSize = 17.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun TellUsTopicChip(
+    topic: String,
+    isSelected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val isDark = HomiesThemeManager.isDarkMode
+    val iconTint = if (isSelected) {
+        Color(0xFFB8F2FF)
+    } else {
+        when {
+            topic.contains("Stress", ignoreCase = true) -> HomiesCyan
+            topic.contains("Relationship", ignoreCase = true) -> HomiesWhite
+            topic.contains("Family", ignoreCase = true) -> if (isDark) Color(0xFF39D2C0) else Color(0xFF009688)
+            topic.contains("Career", ignoreCase = true) -> if (isDark) Color(0xFFF5B942) else Color(0xFFD99400)
+            topic.contains("Legal", ignoreCase = true) -> if (isDark) Color(0xFFF5B942) else Color(0xFFD99400)
+            topic.contains("Finance", ignoreCase = true) -> if (isDark) Color(0xFFF5B942) else Color(0xFFD99400)
+            else -> HomiesCyan
+        }
+    }
+
+    Box(
+        modifier = modifier
+            .height(44.dp)
+            .then(
+                if (isSelected) {
+                    Modifier.shadow(
+                        elevation = 14.dp,
+                        shape = RoundedCornerShape(50),
+                        ambientColor = HomiesCyan,
+                        spotColor = HomiesCyan
+                    )
+                } else {
+                    Modifier
+                }
+            )
+            .clip(RoundedCornerShape(50))
+            .background(
+                if (isSelected) {
+                    Brush.horizontalGradient(
+                        listOf(Color(0xFF009CE8), Color(0xFF0064CC), Color(0xFF0088E8))
+                    )
+                } else if (isDark) {
+                    Brush.verticalGradient(
+                        listOf(
+                            Color(0xFF102642).copy(alpha = 0.84f),
+                            Color(0xFF07162A).copy(alpha = 0.92f)
+                        )
+                    )
+                } else {
+                    Brush.verticalGradient(listOf(HomiesNavyCard, HomiesNavyCard))
+                }
+            )
+            .border(
+                width = if (isSelected) 1.5.dp else 1.dp,
+                color = if (isSelected) {
+                    Color(0xFF6CE2FF)
+                } else if (isDark) {
+                    Color(0xFF3E6087).copy(alpha = 0.65f)
+                } else {
+                    HomiesNavyBorder
+                },
+                shape = RoundedCornerShape(50)
+            )
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp),
+        contentAlignment = Alignment.CenterStart
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Icon(
+                imageVector = topicIconFor(topic),
+                contentDescription = null,
+                tint = iconTint,
+                modifier = Modifier.size(18.dp)
+            )
+            Text(
+                text = topic,
+                color = if (isSelected) HomiesOnAccent else HomiesWhite,
+                fontSize = 13.sp,
+                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
         }
     }
 }
@@ -1439,10 +2061,26 @@ private fun SeekHelpDiscussionScreen(
 
                             Text(
                                 text = post.content,
-                                color = Color(0xFFE0ECF8),
+                                color = if (HomiesThemeManager.isDarkMode) Color(0xFFE0ECF8) else HomiesWhite,
                                 fontSize = 15.sp,
                                 lineHeight = 22.sp
                             )
+
+                            if (post.media.isNotEmpty()) {
+                                val detailImages = post.media.filter { it.type.startsWith("image", ignoreCase = true) }
+                                val detailDocs = post.media.filterNot { it.type.startsWith("image", ignoreCase = true) }
+                                if (detailImages.isNotEmpty()) {
+                                    SeekHelpImageMediaGallery(
+                                        images = detailImages,
+                                        edgeToEdge = false
+                                    )
+                                }
+                                if (detailDocs.isNotEmpty()) {
+                                    SeekHelpDocumentAttachmentsList(
+                                        documents = detailDocs
+                                    )
+                                }
+                            }
 
                             if (post.hashtags.isNotEmpty()) {
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1950,10 +2588,14 @@ private fun TalkToHomiesBannerCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val isDark = HomiesThemeManager.isDarkMode
     Surface(
-        color = Color(0xFF0C233E),
+        color = if (isDark) Color(0xFF0C233E) else HomiesNavyCard,
         shape = RoundedCornerShape(18.dp),
-        border = BorderStroke(1.dp, HomiesElectricBlue.copy(alpha = 0.65f)),
+        border = BorderStroke(
+            1.dp,
+            if (isDark) HomiesElectricBlue.copy(alpha = 0.65f) else HomiesNavyBorder
+        ),
         modifier = modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
@@ -2013,7 +2655,7 @@ private fun TalkToHomiesBannerCard(
                 ) {
                     Text(
                         text = "Talk to Homies",
-                        color = HomiesWhite,
+                        color = HomiesOnAccent,
                         fontSize = 15.sp,
                         fontWeight = FontWeight.Bold
                     )
@@ -2021,7 +2663,7 @@ private fun TalkToHomiesBannerCard(
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.ArrowForward,
                         contentDescription = null,
-                        tint = HomiesWhite,
+                        tint = HomiesOnAccent,
                         modifier = Modifier.size(18.dp)
                     )
                 }
@@ -2080,4 +2722,292 @@ private fun shareAnonymousDiscussion(context: Context, post: Post) {
         putExtra(Intent.EXTRA_TEXT, text)
     }
     context.startActivity(Intent.createChooser(intent, "Share Discussion"))
+}
+
+private fun resolveUriDisplayName(context: Context, uri: Uri, mime: String, index: Int): String {
+    runCatching {
+        context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+            if (cursor.moveToFirst()) {
+                val col = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                if (col >= 0) {
+                    val name = cursor.getString(col)
+                    if (!name.isNullOrBlank()) return name
+                }
+            }
+        }
+    }
+    val ext = when {
+        mime.contains("pdf", ignoreCase = true) -> "pdf"
+        mime.contains("wordprocessingml", ignoreCase = true) -> "docx"
+        mime.contains("msword", ignoreCase = true) -> "doc"
+        mime.contains("spreadsheetml", ignoreCase = true) -> "xlsx"
+        mime.contains("plain", ignoreCase = true) -> "txt"
+        mime.startsWith("image/png", ignoreCase = true) -> "png"
+        mime.startsWith("image/", ignoreCase = true) -> "jpg"
+        mime.startsWith("video/", ignoreCase = true) -> "mp4"
+        else -> "bin"
+    }
+    return "attachment_${index + 1}.$ext"
+}
+
+@Composable
+private fun SeekHelpImageMediaGallery(
+    images: List<MediaAttachment>,
+    edgeToEdge: Boolean
+) {
+    var lightboxIndex by remember { mutableStateOf<Int?>(null) }
+    val shape = if (edgeToEdge) RoundedCornerShape(0.dp) else RoundedCornerShape(14.dp)
+
+    if (images.size == 1) {
+        val item = images.first()
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .aspectRatio(1f)
+                .clip(shape)
+                .background(Color(0xFF071323))
+                .clickable { lightboxIndex = 0 },
+            contentAlignment = Alignment.Center
+        ) {
+            AsyncImage(
+                model = item.resolvedUri,
+                contentDescription = "Attached image",
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize()
+            )
+        }
+    } else {
+        val pagerState = rememberPagerState(pageCount = { images.size })
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .aspectRatio(1f)
+                    .clip(shape)
+            ) {
+                HorizontalPager(
+                    state = pagerState,
+                    modifier = Modifier.fillMaxSize()
+                ) { index ->
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(Color(0xFF071323))
+                            .clickable { lightboxIndex = index },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        AsyncImage(
+                            model = images[index].resolvedUri,
+                            contentDescription = "Attached image ${index + 1}",
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    }
+                }
+
+                Surface(
+                    color = Color.Black.copy(alpha = 0.65f),
+                    shape = RoundedCornerShape(50),
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(10.dp)
+                ) {
+                    Text(
+                        text = "${pagerState.currentPage + 1} / ${images.size}",
+                        color = HomiesOnAccent,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                    )
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                repeat(images.size) { index ->
+                    val selected = pagerState.currentPage == index
+                    Box(
+                        modifier = Modifier
+                            .padding(horizontal = 3.dp)
+                            .size(width = if (selected) 18.dp else 6.dp, height = 6.dp)
+                            .clip(CircleShape)
+                            .background(if (selected) HomiesElectricBlue else HomiesNavyBorder)
+                    )
+                }
+            }
+        }
+    }
+
+    // Fullscreen image viewer when tapped
+    lightboxIndex?.let { startIdx ->
+        val viewerPager = rememberPagerState(initialPage = startIdx, pageCount = { images.size })
+        Dialog(
+            onDismissRequest = { lightboxIndex = null },
+            properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.Black)
+            ) {
+                HorizontalPager(
+                    state = viewerPager,
+                    modifier = Modifier.fillMaxSize()
+                ) { page ->
+                    AsyncImage(
+                        model = images[page].resolvedUri,
+                        contentDescription = "Fullscreen image ${page + 1}",
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
+                Surface(
+                    color = Color.Black.copy(alpha = 0.6f),
+                    shape = CircleShape,
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .statusBarsPadding()
+                        .padding(16.dp)
+                        .size(40.dp)
+                        .clickable { lightboxIndex = null }
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Default.Close,
+                            contentDescription = "Close viewer",
+                            tint = HomiesOnAccent,
+                            modifier = Modifier.size(22.dp)
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SeekHelpDocumentAttachmentsList(
+    documents: List<MediaAttachment>
+) {
+    val context = LocalContext.current
+    Column(
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 4.dp)
+    ) {
+        documents.forEach { item ->
+            val rawName = item.uri.substringAfterLast('/')
+                .replace(Regex("^seekhelp_\\d+_\\d+_"), "")
+                .ifBlank { "Document" }
+            val extLabel = rawName.substringAfterLast('.', "").uppercase().ifBlank { "FILE" }
+
+            Surface(
+                color = HomiesHashtagBg,
+                shape = RoundedCornerShape(12.dp),
+                border = BorderStroke(1.dp, HomiesNavyBorder),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { openAttachedDocument(context, item, rawName) }
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(36.dp)
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(HomiesElectricBlue.copy(alpha = 0.16f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Description,
+                                contentDescription = null,
+                                tint = HomiesCyan,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                        Spacer(Modifier.width(10.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = rawName,
+                                color = HomiesWhite,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = "$extLabel • Tap to view",
+                                color = HomiesSoftGrey,
+                                fontSize = 11.sp
+                            )
+                        }
+                    }
+
+                    Spacer(Modifier.width(8.dp))
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.OpenInNew,
+                        contentDescription = "Open document",
+                        tint = HomiesCyan,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+            }
+        }
+    }
+}
+
+private fun openAttachedDocument(context: Context, item: MediaAttachment, displayName: String) {
+    val resolved = item.resolvedUri.trim()
+    if (resolved.isBlank()) return
+
+    val ext = displayName.substringAfterLast('.', "").lowercase(Locale.US)
+    val mimeType = MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext) ?: when (ext) {
+        "pdf" -> "application/pdf"
+        "doc" -> "application/msword"
+        "docx" -> "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+        "xls" -> "application/vnd.ms-excel"
+        "xlsx" -> "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        "txt" -> "text/plain"
+        else -> "*/*"
+    }
+
+    try {
+        val viewUri = if (resolved.startsWith("file://")) {
+            val filePath = Uri.parse(resolved).path
+            val file = filePath?.let { File(it) }
+            if (file != null && file.exists()) {
+                FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+            } else {
+                Uri.parse(resolved)
+            }
+        } else {
+            Uri.parse(resolved)
+        }
+
+        val intent = Intent(Intent.ACTION_VIEW).apply {
+            setDataAndType(viewUri, mimeType)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        context.startActivity(Intent.createChooser(intent, "Open $displayName"))
+    } catch (_: Exception) {
+        android.widget.Toast.makeText(
+            context,
+            "No app found to open $displayName",
+            android.widget.Toast.LENGTH_SHORT
+        ).show()
+    }
 }

@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -85,6 +86,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -121,7 +123,9 @@ import com.homies.men.ui.theme.HomiesHashtagBg
 import com.homies.men.ui.theme.HomiesNavyBg
 import com.homies.men.ui.theme.HomiesNavyBorder
 import com.homies.men.ui.theme.HomiesNavyCard
+import com.homies.men.ui.theme.HomiesOnAccent
 import com.homies.men.ui.theme.HomiesSoftGrey
+import com.homies.men.ui.theme.HomiesThemeManager
 import com.homies.men.ui.theme.HomiesWhite
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.launch
@@ -553,195 +557,226 @@ fun SocialScreen(
             )
         }
 
-        // 2. SOCIAL HEADER ("Social" + subtitle + Electric Blue "Create Post" button)
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 18.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = "Social",
-                    color = HomiesWhite,
-                    fontSize = 26.sp,
-                    fontWeight = FontWeight.Bold
-                )
-                Spacer(Modifier.height(2.dp))
-                Text(
-                    text = "Real conversations. No judgement.",
-                    color = HomiesSoftGrey,
-                    fontSize = 13.sp
-                )
-            }
-
-            Spacer(Modifier.width(12.dp))
-
-            Box(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(50))
-                    .background(
-                        Brush.horizontalGradient(listOf(HomiesElectricBlue, HomiesCyan))
-                    )
-                    .clickable(onClick = onCreatePost)
-                    .padding(horizontal = 16.dp, vertical = 10.dp)
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        imageVector = Icons.Default.Edit,
-                        contentDescription = null,
-                        tint = HomiesWhite,
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Spacer(Modifier.width(6.dp))
-                    Text(
-                        text = "Create Post",
-                        color = HomiesWhite,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-            }
-        }
-
-        // 3. SINGLE FEED FILTER PILL ("For You")
-        Surface(
-            color = HomiesNavyCard,
-            shape = RoundedCornerShape(50),
-            border = BorderStroke(1.dp, HomiesNavyBorder),
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 8.dp)
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(50))
-                        .background(
-                            Brush.horizontalGradient(listOf(HomiesCyan, HomiesElectricBlue))
-                        )
-                        .padding(horizontal = 16.dp, vertical = 8.dp)
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = Icons.Default.GridView,
-                            contentDescription = null,
-                            tint = HomiesWhite,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Spacer(Modifier.width(6.dp))
-                        Text(
-                            text = "For You",
-                            color = HomiesWhite,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                }
-
-                Text(
-                    text = "A personalized feed for you",
-                    color = HomiesSoftGrey,
-                    fontSize = 12.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(horizontal = 8.dp)
-                )
-
-                Icon(
-                    imageVector = Icons.Default.Info,
-                    contentDescription = "About For You feed",
-                    tint = HomiesSoftGrey,
-                    modifier = Modifier
-                        .padding(end = 10.dp)
-                        .size(18.dp)
-                        .clickable { showForYouInfoDialog = true }
-                )
-            }
-        }
-
-        // 4. FEED CONTENT
+        // 2. SCROLLABLE FEED WITH HERO HEADER ("SOCIAL" + Create Post + For You pill)
         PullToRefreshBox(
             isRefreshing = viewModel.isRefreshing,
             onRefresh = { viewModel.loadFeed(refresh = true) },
             modifier = Modifier.fillMaxSize()
         ) {
-            when {
-                viewModel.isLoading && visiblePosts.isEmpty() -> {
-                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator(color = HomiesElectricBlue)
-                    }
-                }
-
-                viewModel.loadError != null && visiblePosts.isEmpty() -> {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(32.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center
+            LazyColumn(
+                state = listState,
+                contentPadding = PaddingValues(top = 0.dp, bottom = 118.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                // Hero Banner matching Seek Help layout pattern
+                item {
+                    val heroDarkScrim = Color(0xFF061426)
+                    Box(
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text(
-                            text = viewModel.loadError ?: "Something went wrong",
-                            color = HomiesSoftGrey,
-                            fontSize = 15.sp,
-                            textAlign = TextAlign.Center
+                        Image(
+                            painter = painterResource(id = R.drawable.social_hero_bg),
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            alignment = Alignment.CenterEnd,
+                            modifier = Modifier.matchParentSize()
                         )
-                        Spacer(Modifier.height(16.dp))
-                        OutlinedButton(
-                            onClick = { viewModel.loadFeed() },
-                            border = BorderStroke(1.dp, HomiesElectricBlue),
-                            shape = RoundedCornerShape(50)
+
+                        // Vertical scrim: moody navy behind text, smooth blend into HomiesNavyBg at bottom
+                        Box(
+                            modifier = Modifier
+                                .matchParentSize()
+                                .background(
+                                    Brush.verticalGradient(
+                                        colorStops = arrayOf(
+                                            0.0f to heroDarkScrim.copy(alpha = 0.85f),
+                                            0.18f to Color.Transparent,
+                                            0.64f to heroDarkScrim.copy(alpha = 0.42f),
+                                            0.84f to HomiesNavyBg.copy(alpha = 0.90f),
+                                            1.0f to HomiesNavyBg
+                                        )
+                                    )
+                                )
+                        )
+
+                        // Left-to-right scrim: crisp readability on left while keeping friends on right vivid
+                        Box(
+                            modifier = Modifier
+                                .matchParentSize()
+                                .background(
+                                    Brush.horizontalGradient(
+                                        colorStops = arrayOf(
+                                            0.0f to heroDarkScrim.copy(alpha = 0.85f),
+                                            0.42f to heroDarkScrim.copy(alpha = 0.50f),
+                                            0.68f to Color.Transparent,
+                                            1.0f to Color.Transparent
+                                        )
+                                    )
+                                )
+                        )
+
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(start = 18.dp, end = 18.dp, top = 12.dp, bottom = 6.dp)
                         ) {
-                            Text("Retry", color = HomiesElectricBlue, fontWeight = FontWeight.SemiBold)
-                        }
-                    }
-                }
-
-                visiblePosts.isEmpty() -> {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(32.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center
-                    ) {
-                        Text(
-                            text = if (searchQuery.isNotBlank()) {
-                                "No posts match \"$searchQuery\"."
-                            } else {
-                                "No conversations yet. Start the first one!"
-                            },
-                            color = HomiesSoftGrey,
-                            fontSize = 15.sp,
-                            textAlign = TextAlign.Center
-                        )
-                        if (searchQuery.isBlank()) {
+                            Text(
+                                text = "SOCIAL",
+                                color = HomiesOnAccent.copy(alpha = 0.92f),
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                letterSpacing = 4.5.sp
+                            )
+                            Spacer(Modifier.height(6.dp))
+                            Box(
+                                modifier = Modifier
+                                    .width(52.dp)
+                                    .height(3.dp)
+                                    .clip(RoundedCornerShape(50))
+                                    .background(Color(0xFF16C9E8))
+                            )
                             Spacer(Modifier.height(16.dp))
-                            Button(
-                                onClick = onCreatePost,
-                                colors = ButtonDefaults.buttonColors(containerColor = HomiesElectricBlue),
-                                shape = RoundedCornerShape(50)
+                            Text(
+                                text = "Real conversations.\nNo judgement.",
+                                color = HomiesOnAccent,
+                                fontSize = 29.sp,
+                                lineHeight = 34.sp,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.fillMaxWidth(0.68f)
+                            )
+                            Spacer(Modifier.height(10.dp))
+                            Text(
+                                text = "Share your wins, thoughts, and\neveryday moments with the brotherhood.",
+                                color = Color(0xFFD5E3F3),
+                                fontSize = 13.5.sp,
+                                lineHeight = 19.sp,
+                                modifier = Modifier.fillMaxWidth(0.66f)
+                            )
+                            Spacer(Modifier.height(20.dp))
+
+                            // Prominent Glowing Create Post Pill Button
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(54.dp)
+                                    .shadow(
+                                        elevation = 16.dp,
+                                        shape = RoundedCornerShape(50),
+                                        ambientColor = HomiesCyan,
+                                        spotColor = HomiesElectricBlue
+                                    )
+                                    .clip(RoundedCornerShape(50))
+                                    .background(
+                                        Brush.horizontalGradient(
+                                            listOf(HomiesCyan, HomiesElectricBlue, Color(0xFF0091FF))
+                                        )
+                                    )
+                                    .border(
+                                        width = 1.dp,
+                                        color = Color.White.copy(alpha = 0.25f),
+                                        shape = RoundedCornerShape(50)
+                                    )
+                                    .clickable(onClick = onCreatePost),
+                                contentAlignment = Alignment.Center
                             ) {
-                                Text("Create Post", color = HomiesWhite, fontWeight = FontWeight.Bold)
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Edit,
+                                        contentDescription = null,
+                                        tint = HomiesOnAccent,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                    Spacer(Modifier.width(8.dp))
+                                    Text(
+                                        text = "Create Post",
+                                        color = HomiesOnAccent,
+                                        fontSize = 17.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
                             }
                         }
                     }
                 }
 
-                else -> {
-                    LazyColumn(
-                        state = listState,
-                        contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 6.dp, bottom = 118.dp),
-                        verticalArrangement = Arrangement.spacedBy(14.dp)
-                    ) {
+                when {
+                    viewModel.isLoading && visiblePosts.isEmpty() -> {
+                        item {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(200.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                CircularProgressIndicator(color = HomiesElectricBlue)
+                            }
+                        }
+                    }
+
+                    viewModel.loadError != null && visiblePosts.isEmpty() -> {
+                        item {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(32.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.Center
+                            ) {
+                                Text(
+                                    text = viewModel.loadError ?: "Something went wrong",
+                                    color = HomiesSoftGrey,
+                                    fontSize = 15.sp,
+                                    textAlign = TextAlign.Center
+                                )
+                                Spacer(Modifier.height(16.dp))
+                                OutlinedButton(
+                                    onClick = { viewModel.loadFeed() },
+                                    border = BorderStroke(1.dp, HomiesElectricBlue),
+                                    shape = RoundedCornerShape(50)
+                                ) {
+                                    Text("Retry", color = HomiesElectricBlue, fontWeight = FontWeight.SemiBold)
+                                }
+                            }
+                        }
+                    }
+
+                    visiblePosts.isEmpty() -> {
+                        item {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(32.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.Center
+                            ) {
+                                Text(
+                                    text = if (searchQuery.isNotBlank()) {
+                                        "No posts match \"$searchQuery\"."
+                                    } else {
+                                        "No conversations yet. Start the first one!"
+                                    },
+                                    color = HomiesSoftGrey,
+                                    fontSize = 15.sp,
+                                    textAlign = TextAlign.Center
+                                )
+                                if (searchQuery.isBlank()) {
+                                    Spacer(Modifier.height(16.dp))
+                                    Button(
+                                        onClick = onCreatePost,
+                                        colors = ButtonDefaults.buttonColors(containerColor = HomiesElectricBlue),
+                                        shape = RoundedCornerShape(50)
+                                    ) {
+                                        Text("Create Post", color = HomiesOnAccent, fontWeight = FontWeight.Bold)
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    else -> {
                         items(visiblePosts, key = { it.id }) { post ->
                             SocialPostCard(
                                 post = post,
@@ -823,189 +858,219 @@ private fun SocialPostCard(
 
     Surface(
         color = HomiesNavyCard,
-        shape = RoundedCornerShape(16.dp),
-        border = BorderStroke(1.dp, HomiesNavyBorder),
+        shape = RoundedCornerShape(0.dp),
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
-            // A. POST HEADER
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 14.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
+            HorizontalDivider(color = HomiesNavyBorder.copy(alpha = 0.45f))
+            val hasMedia = post.media.isNotEmpty()
+            val headerContent: @Composable (Boolean) -> Unit = { overlaid ->
+                val primaryInk = if (overlaid) HomiesOnAccent else HomiesWhite
+                val secondaryInk = if (overlaid) Color(0xFFE0ECF8) else HomiesSoftGrey
                 Row(
-                    verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier
-                        .weight(1f)
-                        .clickable(enabled = !post.isAnonymous, onClick = onProfileClick)
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    // Avatar
-                    Box(
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier
-                            .size(42.dp)
-                            .clip(CircleShape)
-                            .background(if (post.isAnonymous) Color(0xFF152942) else Color(0xFF102A45))
-                            .border(1.dp, HomiesNavyBorder, CircleShape),
-                        contentAlignment = Alignment.Center
+                            .weight(1f)
+                            .clickable(enabled = !post.isAnonymous, onClick = onProfileClick)
                     ) {
-                        when {
-                            post.isAnonymous -> Icon(
-                                imageVector = Icons.Default.Person,
-                                contentDescription = "Anonymous Member",
-                                tint = HomiesSoftGrey,
-                                modifier = Modifier.size(24.dp)
-                            )
-                            !post.authorAvatar.isNullOrBlank() -> AsyncImage(
-                                model = post.authorAvatar,
-                                contentDescription = displayName,
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier.fillMaxSize()
-                            )
-                            else -> Text(
-                                text = initials,
-                                color = HomiesCyan,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 14.sp
-                            )
+                        // Avatar
+                        Box(
+                            modifier = Modifier
+                                .size(40.dp)
+                                .clip(CircleShape)
+                                .background(if (post.isAnonymous) Color(0xFF152942) else Color(0xFF102A45))
+                                .border(
+                                    1.dp,
+                                    if (overlaid) Color.White.copy(alpha = 0.45f) else HomiesNavyBorder,
+                                    CircleShape
+                                ),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            when {
+                                post.isAnonymous -> Icon(
+                                    imageVector = Icons.Default.Person,
+                                    contentDescription = "Anonymous Member",
+                                    tint = if (overlaid) HomiesOnAccent else HomiesSoftGrey,
+                                    modifier = Modifier.size(22.dp)
+                                )
+                                !post.authorAvatar.isNullOrBlank() -> AsyncImage(
+                                    model = post.authorAvatar,
+                                    contentDescription = displayName,
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                                else -> Text(
+                                    text = initials,
+                                    color = if (overlaid) Color(0xFF66E2FF) else HomiesCyan,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 13.sp
+                                )
+                            }
+                        }
+
+                        Spacer(Modifier.width(10.dp))
+
+                        Column {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    text = displayName,
+                                    color = primaryInk,
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                if (!post.isAnonymous && post.isAuthorVerified) {
+                                    Spacer(Modifier.width(5.dp))
+                                    Icon(
+                                        imageVector = Icons.Default.Verified,
+                                        contentDescription = "Verified member",
+                                        tint = Color(0xFF1AA7EC),
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                }
+                            }
+
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    text = formatPostDate(post.createdAt),
+                                    color = secondaryInk,
+                                    fontSize = 12.sp
+                                )
+                                if (hasVideo) {
+                                    Text("  •  ", color = secondaryInk, fontSize = 12.sp)
+                                    Icon(
+                                        imageVector = Icons.Default.Videocam,
+                                        contentDescription = "Video post",
+                                        tint = secondaryInk,
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                }
+                                if (post.isAnonymous) {
+                                    Text("  •  ", color = secondaryInk, fontSize = 12.sp)
+                                    Icon(
+                                        imageVector = Icons.Default.VisibilityOff,
+                                        contentDescription = "Anonymous post",
+                                        tint = secondaryInk,
+                                        modifier = Modifier.size(13.dp)
+                                    )
+                                }
+                            }
                         }
                     }
 
-                    Spacer(Modifier.width(10.dp))
-
-                    Column {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                text = displayName,
-                                color = HomiesWhite,
-                                fontSize = 15.sp,
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            if (!post.isAnonymous && post.isAuthorVerified) {
-                                Spacer(Modifier.width(5.dp))
-                                Icon(
-                                    imageVector = Icons.Default.Verified,
-                                    contentDescription = "Verified member",
-                                    tint = HomiesElectricBlue,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                            }
-                        }
-
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                text = formatPostDate(post.createdAt),
-                                color = HomiesSoftGrey,
-                                fontSize = 12.sp
-                            )
-                            if (hasVideo) {
-                                Text("  •  ", color = HomiesSoftGrey, fontSize = 12.sp)
-                                Icon(
-                                    imageVector = Icons.Default.Videocam,
-                                    contentDescription = "Video post",
-                                    tint = HomiesSoftGrey,
-                                    modifier = Modifier.size(14.dp)
-                                )
-                            }
-                            if (post.isAnonymous) {
-                                Text("  •  ", color = HomiesSoftGrey, fontSize = 12.sp)
-                                Icon(
-                                    imageVector = Icons.Default.VisibilityOff,
-                                    contentDescription = "Anonymous post",
-                                    tint = HomiesSoftGrey,
-                                    modifier = Modifier.size(13.dp)
-                                )
-                            }
-                        }
-                    }
-                }
-
-                // Three-dot options menu
-                Box {
-                    Icon(
-                        imageVector = Icons.Default.MoreVert,
-                        contentDescription = "Post options",
-                        tint = HomiesSoftGrey,
-                        modifier = Modifier
-                            .size(24.dp)
-                            .clickable { menuExpanded = true }
-                    )
-                    DropdownMenu(
-                        expanded = menuExpanded,
-                        onDismissRequest = { menuExpanded = false },
-                        containerColor = HomiesNavyBg
-                    ) {
-                        DropdownMenuItem(
-                            text = { Text(if (isSaved) "Unsave post" else "Save post", color = HomiesWhite) },
-                            leadingIcon = {
-                                Icon(
-                                    imageVector = if (isSaved) Icons.Default.Bookmark else Icons.Default.BookmarkBorder,
-                                    contentDescription = null,
-                                    tint = HomiesElectricBlue
-                                )
-                            },
-                            onClick = {
-                                menuExpanded = false
-                                onSaveClick()
-                            }
+                    // Three-dot options menu
+                    Box {
+                        Icon(
+                            imageVector = Icons.Default.MoreVert,
+                            contentDescription = "Post options",
+                            tint = if (overlaid) HomiesOnAccent else HomiesSoftGrey,
+                            modifier = Modifier
+                                .size(24.dp)
+                                .clickable { menuExpanded = true }
                         )
-                        DropdownMenuItem(
-                            text = { Text("Copy link", color = HomiesWhite) },
-                            leadingIcon = {
-                                Icon(Icons.Default.ContentCopy, contentDescription = null, tint = HomiesSoftGrey)
-                            },
-                            onClick = {
-                                menuExpanded = false
-                                onCopyLinkClick()
-                            }
-                        )
-                        DropdownMenuItem(
-                            text = { Text("Hide post", color = HomiesWhite) },
-                            leadingIcon = {
-                                Icon(Icons.Default.VisibilityOff, contentDescription = null, tint = HomiesSoftGrey)
-                            },
-                            onClick = {
-                                menuExpanded = false
-                                onHideClick()
-                            }
-                        )
-                        DropdownMenuItem(
-                            text = { Text("Report post", color = HomiesError) },
-                            leadingIcon = {
-                                Icon(Icons.Default.Flag, contentDescription = null, tint = HomiesError)
-                            },
-                            onClick = {
-                                menuExpanded = false
-                                onReportClick()
-                            }
-                        )
-                        if (post.isMine) {
+                        DropdownMenu(
+                            expanded = menuExpanded,
+                            onDismissRequest = { menuExpanded = false },
+                            containerColor = HomiesNavyBg
+                        ) {
                             DropdownMenuItem(
-                                text = { Text("Delete post", color = HomiesError) },
+                                text = { Text(if (isSaved) "Unsave post" else "Save post", color = HomiesWhite) },
                                 leadingIcon = {
-                                    Icon(Icons.Default.DeleteOutline, contentDescription = null, tint = HomiesError)
+                                    Icon(
+                                        imageVector = if (isSaved) Icons.Default.Bookmark else Icons.Default.BookmarkBorder,
+                                        contentDescription = null,
+                                        tint = HomiesElectricBlue
+                                    )
                                 },
                                 onClick = {
                                     menuExpanded = false
-                                    onDeleteClick()
+                                    onSaveClick()
                                 }
                             )
+                            DropdownMenuItem(
+                                text = { Text("Copy link", color = HomiesWhite) },
+                                leadingIcon = {
+                                    Icon(Icons.Default.ContentCopy, contentDescription = null, tint = HomiesSoftGrey)
+                                },
+                                onClick = {
+                                    menuExpanded = false
+                                    onCopyLinkClick()
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Hide post", color = HomiesWhite) },
+                                leadingIcon = {
+                                    Icon(Icons.Default.VisibilityOff, contentDescription = null, tint = HomiesSoftGrey)
+                                },
+                                onClick = {
+                                    menuExpanded = false
+                                    onHideClick()
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Report post", color = HomiesError) },
+                                leadingIcon = {
+                                    Icon(Icons.Default.Flag, contentDescription = null, tint = HomiesError)
+                                },
+                                onClick = {
+                                    menuExpanded = false
+                                    onReportClick()
+                                }
+                            )
+                            if (post.isMine) {
+                                DropdownMenuItem(
+                                    text = { Text("Delete post", color = HomiesError) },
+                                    leadingIcon = {
+                                        Icon(Icons.Default.DeleteOutline, contentDescription = null, tint = HomiesError)
+                                    },
+                                    onClick = {
+                                        menuExpanded = false
+                                        onDeleteClick()
+                                    }
+                                )
+                            }
                         }
                     }
                 }
             }
 
-            // B. MEDIA CONTENT (Preserves original aspect ratio — never force-cropped)
-            if (post.media.isNotEmpty()) {
-                SocialPostMediaSection(
-                    media = post.media,
-                    isActive = isActive,
-                    onMediaTap = { index -> onMediaTap(post.media, index) }
-                )
+            // A & B. MEDIA + OVERLAID HEADER (Instagram style for image/video posts) or Standard Header for text-only posts
+            if (hasMedia) {
+                Box(modifier = Modifier.fillMaxWidth()) {
+                    SocialPostMediaSection(
+                        media = post.media,
+                        isActive = isActive,
+                        onMediaTap = { index -> onMediaTap(post.media, index) }
+                    )
+
+                    // Top dark gradient scrim + overlaid header over the media
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .align(Alignment.TopCenter)
+                            .background(
+                                Brush.verticalGradient(
+                                    colorStops = arrayOf(
+                                        0.0f to Color.Black.copy(alpha = 0.75f),
+                                        0.68f to Color.Black.copy(alpha = 0.38f),
+                                        1.0f to Color.Transparent
+                                    )
+                                )
+                            )
+                    ) {
+                        headerContent(true)
+                    }
+                }
+            } else {
+                headerContent(false)
             }
 
             // C. POST CONTENT (Text + See more + Hashtag pills)
@@ -1190,13 +1255,15 @@ private fun SocialPostMediaSection(
                 isPlaying = isActive,
                 initialAspectRatio = item.aspectRatio,
                 durationHintSeconds = item.durationSeconds,
-                showFullControls = true
+                showFullControls = true,
+                topOverlayPadding = 54.dp
             )
         } else {
-            // Preserve original aspect ratio — never force-crop
+            // Uniform 1:1 feed frame (Instagram/X standard) — tap opens uncropped fullscreen viewer
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .aspectRatio(1f)
                     .background(Color(0xFF071323))
                     .clickable { onMediaTap(0) },
                 contentAlignment = Alignment.Center
@@ -1204,34 +1271,38 @@ private fun SocialPostMediaSection(
                 AsyncImage(
                     model = item.resolvedUri,
                     contentDescription = "Post image",
-                    contentScale = ContentScale.FillWidth,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 180.dp, max = 460.dp)
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
                 )
             }
         }
     } else {
         val pagerState = rememberPagerState(pageCount = { media.size })
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Box(modifier = Modifier.fillMaxWidth()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .aspectRatio(1f)
+            ) {
                 HorizontalPager(
                     state = pagerState,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxSize()
                 ) { index ->
                     val item = media[index]
                     if (item.type.startsWith("video", ignoreCase = true)) {
                         FeedVideoPlayer(
                             videoUrl = item.resolvedUri,
                             isPlaying = isActive && pagerState.currentPage == index,
-                            initialAspectRatio = item.aspectRatio,
+                            initialAspectRatio = 1f,
                             durationHintSeconds = item.durationSeconds,
-                            showFullControls = true
+                            showFullControls = true,
+                            topOverlayPadding = 54.dp,
+                            modifier = Modifier.fillMaxSize()
                         )
                     } else {
                         Box(
                             modifier = Modifier
-                                .fillMaxWidth()
+                                .fillMaxSize()
                                 .background(Color(0xFF071323))
                                 .clickable { onMediaTap(index) },
                             contentAlignment = Alignment.Center
@@ -1239,26 +1310,24 @@ private fun SocialPostMediaSection(
                             AsyncImage(
                                 model = item.resolvedUri,
                                 contentDescription = "Post image ${index + 1}",
-                                contentScale = ContentScale.Fit,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .heightIn(min = 200.dp, max = 400.dp)
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize()
                             )
                         }
                     }
                 }
 
-                // Counter badge (e.g., 1 / 2)
+                // Counter badge (e.g., 1 / 2) at bottom-right so it never overlaps the top-right 3-dot menu
                 Surface(
                     color = Color.Black.copy(alpha = 0.65f),
                     shape = RoundedCornerShape(50),
                     modifier = Modifier
-                        .align(Alignment.TopEnd)
+                        .align(Alignment.BottomEnd)
                         .padding(10.dp)
                 ) {
                     Text(
                         text = "${pagerState.currentPage + 1} / ${media.size}",
-                        color = HomiesWhite,
+                        color = HomiesOnAccent,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)

@@ -105,6 +105,7 @@ import com.homies.men.ui.theme.HomiesError
 import com.homies.men.ui.theme.HomiesNavyBg
 import com.homies.men.ui.theme.HomiesNavyBorder
 import com.homies.men.ui.theme.HomiesNavyCard
+import com.homies.men.ui.theme.HomiesOnAccent
 import com.homies.men.ui.theme.HomiesSoftGrey
 import com.homies.men.ui.theme.HomiesWhite
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -505,45 +506,119 @@ private fun StoriesHomeScreen(
                 }
             } else {
                 LazyColumn(
-                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 118.dp),
+                    contentPadding = PaddingValues(top = 0.dp, bottom = 118.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    // Page Title & Subtitle
+                    // Hero Banner matching Seek Help layout pattern
                     item {
-                        Column(modifier = Modifier.padding(horizontal = 2.dp, vertical = 4.dp)) {
-                            Text(
-                                text = "Evolve",
-                                color = HomiesWhite,
-                                fontSize = 28.sp,
-                                fontWeight = FontWeight.Bold
+                        val heroDarkScrim = Color(0xFF061426)
+                        Box(
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Image(
+                                painter = painterResource(id = R.drawable.evolve_hero_bg),
+                                contentDescription = null,
+                                contentScale = ContentScale.Crop,
+                                alignment = Alignment.CenterEnd,
+                                modifier = Modifier.matchParentSize()
                             )
-                            Spacer(Modifier.height(2.dp))
-                            Text(
-                                text = "Learn  •  Be Inspired  •  Stay Informed",
-                                color = HomiesSoftGrey,
-                                fontSize = 13.sp
+
+                            // Vertical scrim: moody navy behind text, smooth fade into HomiesNavyBg at bottom
+                            Box(
+                                modifier = Modifier
+                                    .matchParentSize()
+                                    .background(
+                                        Brush.verticalGradient(
+                                            colorStops = arrayOf(
+                                                0.0f to heroDarkScrim.copy(alpha = 0.85f),
+                                                0.20f to Color.Transparent,
+                                                0.68f to heroDarkScrim.copy(alpha = 0.38f),
+                                                0.88f to HomiesNavyBg.copy(alpha = 0.90f),
+                                                1.0f to HomiesNavyBg
+                                            )
+                                        )
+                                    )
                             )
+
+                            // Left-to-right scrim: crisp readability on left while keeping right subject vivid
+                            Box(
+                                modifier = Modifier
+                                    .matchParentSize()
+                                    .background(
+                                        Brush.horizontalGradient(
+                                            colorStops = arrayOf(
+                                                0.0f to heroDarkScrim.copy(alpha = 0.85f),
+                                                0.44f to heroDarkScrim.copy(alpha = 0.50f),
+                                                0.68f to Color.Transparent,
+                                                1.0f to Color.Transparent
+                                            )
+                                        )
+                                    )
+                            )
+
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(start = 18.dp, end = 18.dp, top = 8.dp, bottom = 6.dp)
+                            ) {
+                                Text(
+                                    text = "EVOLVE",
+                                    color = HomiesOnAccent.copy(alpha = 0.92f),
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    letterSpacing = 4.5.sp
+                                )
+                                Spacer(Modifier.height(5.dp))
+                                Box(
+                                    modifier = Modifier
+                                        .width(52.dp)
+                                        .height(3.dp)
+                                        .clip(RoundedCornerShape(50))
+                                        .background(Color(0xFF16C9E8))
+                                )
+                                Spacer(Modifier.height(10.dp))
+                                Text(
+                                    text = "Grow with purpose.\nStay informed.",
+                                    color = HomiesOnAccent,
+                                    fontSize = 28.sp,
+                                    lineHeight = 33.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.fillMaxWidth(0.66f)
+                                )
+                                Spacer(Modifier.height(6.dp))
+                                Text(
+                                    text = "Learn  •  Be Inspired  •  Stay Informed",
+                                    color = Color(0xFFD5E3F3),
+                                    fontSize = 13.sp,
+                                    lineHeight = 18.sp,
+                                    modifier = Modifier.fillMaxWidth(0.70f)
+                                )
+                            }
                         }
                     }
 
                     // Featured Banner (Single large featured banner with optional carousel)
                     if (viewModel.featuredItems.isNotEmpty() && searchQuery.isBlank()) {
                         item {
-                            FeaturedBannerCarousel(
-                                items = viewModel.featuredItems,
-                                onPlay = onPlayFeatured
-                            )
+                            Box(modifier = Modifier.padding(horizontal = 16.dp)) {
+                                FeaturedBannerCarousel(
+                                    items = viewModel.featuredItems,
+                                    onPlay = onPlayFeatured
+                                )
+                            }
                         }
                     }
 
                     // 4 Clean Image-Led Section Rows
                     items(filteredSections, key = { it.name }) { section ->
-                        EditorialSectionRowCard(
-                            title = section.title,
-                            subtitle = section.subtitle,
-                            thumbnailUrl = sectionThumbnails[section].orEmpty(),
-                            onClick = { onOpenSection(section) }
-                        )
+                        Box(modifier = Modifier.padding(horizontal = 16.dp)) {
+                            EditorialSectionRowCard(
+                                title = section.title,
+                                subtitle = section.subtitle,
+                                thumbnailUrl = sectionThumbnails[section].orEmpty(),
+                                onClick = { onOpenSection(section) }
+                            )
+                        }
                     }
                 }
             }
@@ -609,11 +684,11 @@ private fun FeaturedBannerCarousel(
                         Surface(
                             color = Color(0xCC0D2847),
                             shape = RoundedCornerShape(50),
-                            border = BorderStroke(1.dp, HomiesCyan.copy(alpha = 0.5f))
+                            border = BorderStroke(1.dp, Color(0xFF16C9E8).copy(alpha = 0.55f))
                         ) {
                             Text(
                                 text = item.categoryLabel,
-                                color = HomiesCyan,
+                                color = Color(0xFF16C9E8),
                                 fontSize = 10.sp,
                                 fontWeight = FontWeight.Bold,
                                 letterSpacing = 1.sp,
@@ -625,7 +700,7 @@ private fun FeaturedBannerCarousel(
 
                         Text(
                             text = item.title,
-                            color = HomiesWhite,
+                            color = HomiesOnAccent,
                             fontSize = 21.sp,
                             fontWeight = FontWeight.ExtraBold,
                             lineHeight = 25.sp,
@@ -650,7 +725,7 @@ private fun FeaturedBannerCarousel(
                         Surface(
                             color = Color.Black.copy(alpha = 0.55f),
                             shape = CircleShape,
-                            border = BorderStroke(1.5.dp, HomiesWhite.copy(alpha = 0.85f)),
+                            border = BorderStroke(1.5.dp, HomiesOnAccent.copy(alpha = 0.85f)),
                             modifier = Modifier
                                 .align(Alignment.BottomEnd)
                                 .padding(16.dp)
@@ -660,7 +735,7 @@ private fun FeaturedBannerCarousel(
                                 Icon(
                                     imageVector = Icons.Default.PlayArrow,
                                     contentDescription = "Play ${item.title}",
-                                    tint = HomiesWhite,
+                                    tint = HomiesOnAccent,
                                     modifier = Modifier.size(26.dp)
                                 )
                             }
@@ -683,7 +758,7 @@ private fun FeaturedBannerCarousel(
                             modifier = Modifier
                                 .size(if (active) 7.dp else 6.dp)
                                 .clip(CircleShape)
-                                .background(if (active) HomiesCyan else HomiesSoftGrey.copy(alpha = 0.5f))
+                                .background(if (active) Color(0xFF16C9E8) else HomiesOnAccent.copy(alpha = 0.45f))
                         )
                     }
                 }

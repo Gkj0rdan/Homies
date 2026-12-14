@@ -14,7 +14,9 @@ import com.homies.men.ui.components.ToastManager
 import com.homies.men.ui.components.ToastType
 import com.homies.men.ui.navigation.HomiesNavGraph
 import com.homies.men.ui.navigation.Screen
+import com.homies.men.ui.theme.HomiesNavyBg
 import com.homies.men.ui.theme.HomiesTheme
+import com.homies.men.ui.theme.HomiesThemeManager
 import com.razorpay.PaymentData
 import com.razorpay.PaymentResultWithDataListener
 import dagger.hilt.android.AndroidEntryPoint
@@ -31,13 +33,14 @@ class MainActivity : ComponentActivity(), PaymentResultWithDataListener {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        HomiesThemeManager.init(this)
         enableEdgeToEdge()
         setContent {
             HomiesTheme {
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .background(Color(0xFF040C1A))
+                        .background(HomiesNavyBg)
                 ) {
                     HomiesNavGraph(startDestination = Screen.Splash.route)
                     HomiesToastHost(toastManager = toastManager)

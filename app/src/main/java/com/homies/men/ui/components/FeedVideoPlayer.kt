@@ -1,16 +1,19 @@
 package com.homies.men.ui.components
 
+import android.view.LayoutInflater
 import androidx.annotation.OptIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -46,10 +49,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -65,6 +70,7 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
+import com.homies.men.R
 import com.homies.men.ui.theme.HomiesElectricBlue
 import kotlinx.coroutines.delay
 
@@ -76,13 +82,14 @@ fun FeedVideoPlayer(
     modifier: Modifier = Modifier,
     initialAspectRatio: Float? = null,
     durationHintSeconds: Int? = null,
-    showFullControls: Boolean = true
+    showFullControls: Boolean = true,
+    topOverlayPadding: Dp = 0.dp
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
 
     var detectedAspectRatio by remember(videoUrl) {
-        mutableFloatStateOf((initialAspectRatio ?: (16f / 9f)).coerceIn(1.33f, 2.2f))
+        mutableFloatStateOf((initialAspectRatio ?: (16f / 9f)).coerceIn(0.8f, 2.2f))
     }
     var isCurrentlyPlaying by remember(videoUrl) { mutableStateOf(false) }
     var isBuffering by remember(videoUrl) { mutableStateOf(false) }
@@ -108,8 +115,8 @@ fun FeedVideoPlayer(
             override fun onVideoSizeChanged(videoSize: VideoSize) {
                 if (videoSize.width > 0 && videoSize.height > 0) {
                     val natural = videoSize.width.toFloat() / videoSize.height.toFloat()
-                    // Keep inline feed player horizontal (16:9 for portrait/square sources, natural ratio for landscape)
-                    detectedAspectRatio = if (natural < 1.25f) 16f / 9f else natural.coerceIn(1.33f, 2.2f)
+                    // Adaptive framing: portrait down to 4:5 (0.8f), square (1:1), landscape up to 2.2:1
+                    detectedAspectRatio = natural.coerceIn(0.8f, 2.2f)
                 }
             }
 
@@ -203,6 +210,7 @@ fun FeedVideoPlayer(
                     positionMs = positionMs,
                     durationMs = durationMs,
                     showFullControls = true,
+                    topOverlayPadding = 0.dp,
                     onTogglePlayPause = togglePlayPause,
                     onToggleMute = toggleMute,
                     onToggleCaptions = { captionsEnabled = !captionsEnabled },
@@ -240,29 +248,37 @@ fun FeedVideoPlayer(
             }
         }
     } else {
-        VideoSurfaceWithOverlay(
-            exoPlayer = exoPlayer,
-            isCurrentlyPlaying = isCurrentlyPlaying,
-            isBuffering = isBuffering,
-            isMuted = isMuted,
-            captionsEnabled = captionsEnabled,
-            isFullscreen = false,
-            positionMs = positionMs,
-            durationMs = durationMs,
-            showFullControls = showFullControls,
-            onTogglePlayPause = togglePlayPause,
-            onToggleMute = toggleMute,
-            onToggleCaptions = { captionsEnabled = !captionsEnabled },
-            onSeek = { targetMs ->
-                exoPlayer.seekTo(targetMs)
-                positionMs = targetMs
-            },
-            onToggleFullscreen = { isFullscreen = true },
+        BoxWithConstraints(
             modifier = modifier
                 .fillMaxWidth()
-                .aspectRatio(detectedAspectRatio)
-                .heightIn(max = 460.dp)
-        )
+                .clipToBounds()
+        ) {
+            val targetHeight = (maxWidth / detectedAspectRatio).coerceIn(180.dp, 460.dp)
+            VideoSurfaceWithOverlay(
+                exoPlayer = exoPlayer,
+                isCurrentlyPlaying = isCurrentlyPlaying,
+                isBuffering = isBuffering,
+                isMuted = isMuted,
+                captionsEnabled = captionsEnabled,
+                isFullscreen = false,
+                positionMs = positionMs,
+                durationMs = durationMs,
+                showFullControls = showFullControls,
+                topOverlayPadding = topOverlayPadding,
+                onTogglePlayPause = togglePlayPause,
+                onToggleMute = toggleMute,
+                onToggleCaptions = { captionsEnabled = !captionsEnabled },
+                onSeek = { targetMs ->
+                    exoPlayer.seekTo(targetMs)
+                    positionMs = targetMs
+                },
+                onToggleFullscreen = { isFullscreen = true },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(targetHeight)
+                    .clipToBounds()
+            )
+        }
     }
 }
 
@@ -278,6 +294,7 @@ private fun VideoSurfaceWithOverlay(
     positionMs: Long,
     durationMs: Long,
     showFullControls: Boolean,
+    topOverlayPadding: Dp = 0.dp,
     onTogglePlayPause: () -> Unit,
     onToggleMute: () -> Unit,
     onToggleCaptions: () -> Unit,
@@ -287,6 +304,7 @@ private fun VideoSurfaceWithOverlay(
 ) {
     Box(
         modifier = modifier
+            .clipToBounds()
             .background(Color(0xFF040C1A))
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
@@ -294,16 +312,24 @@ private fun VideoSurfaceWithOverlay(
                 onClick = onTogglePlayPause
             )
     ) {
+        val targetResizeMode = if (isFullscreen) {
+            AspectRatioFrameLayout.RESIZE_MODE_FIT
+        } else {
+            AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+        }
         AndroidView(
             factory = { ctx ->
-                PlayerView(ctx).apply {
+                (LayoutInflater.from(ctx).inflate(R.layout.view_feed_player, null) as PlayerView).apply {
                     player = exoPlayer
                     useController = false
-                    resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
+                    resizeMode = targetResizeMode
                 }
             },
             update = { view ->
                 view.player = exoPlayer
+                if (view.resizeMode != targetResizeMode) {
+                    view.resizeMode = targetResizeMode
+                }
             },
             modifier = Modifier.fillMaxSize()
         )
@@ -315,7 +341,7 @@ private fun VideoSurfaceWithOverlay(
                 shape = RoundedCornerShape(6.dp),
                 modifier = Modifier
                     .align(Alignment.TopEnd)
-                    .padding(10.dp)
+                    .padding(top = 10.dp + topOverlayPadding, end = 10.dp)
             ) {
                 Text(
                     text = formatDurationMs(durationMs),

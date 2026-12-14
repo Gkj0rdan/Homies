@@ -51,13 +51,21 @@ import com.homies.men.ui.screens.seekhelp.SeekHelpHostScreen
 import com.homies.men.ui.screens.social.SocialScreen
 import com.homies.men.ui.screens.stories.StoriesHostScreen
 import com.homies.men.ui.theme.HomiesBlackSurface
+import com.homies.men.ui.theme.HomiesOnAccent
+import com.homies.men.ui.theme.HomiesPearlBorder
+import com.homies.men.ui.theme.HomiesPearlCard
+import com.homies.men.ui.theme.HomiesPearlSoftGrey
 import com.homies.men.ui.theme.HomiesPrimary
 import com.homies.men.ui.theme.HomiesSurfaceGray
+import com.homies.men.ui.theme.HomiesThemeManager
 import com.homies.men.ui.theme.HomiesWhite
 
-private val BottomNavSurface = Color(0xFF0A1426)
-private val BottomNavBorder = Color(0xFF1A2E4C)
-private val BottomNavInactive = Color(0xFFD0DCEB)
+private val BottomNavSurface: Color
+    get() = if (HomiesThemeManager.isDarkMode) HomiesThemeManager.darkPalette.bottomNav else HomiesPearlCard
+private val BottomNavBorder: Color
+    get() = if (HomiesThemeManager.isDarkMode) HomiesThemeManager.darkPalette.bottomNavBorder else HomiesPearlBorder
+private val BottomNavInactive: Color
+    get() = if (HomiesThemeManager.isDarkMode) Color(0xFFD0DCEB) else HomiesPearlSoftGrey
 private val CenterFabGradientStart = Color(0xFF28B5F4)
 private val CenterFabGradientEnd = Color(0xFF0B84E8)
 
@@ -236,7 +244,7 @@ fun MainTabScreen(
                 Icon(
                     painter = painterResource(id = R.drawable.ic_tab_hands),
                     contentDescription = "Seek Help",
-                    tint = HomiesWhite,
+                    tint = HomiesOnAccent,
                     modifier = Modifier.size(if (isHelpSelected) 30.dp else 28.dp)
                 )
             }

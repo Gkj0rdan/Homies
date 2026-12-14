@@ -1,6 +1,7 @@
 package com.homies.men.ui.screens.profile
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -32,12 +33,14 @@ import androidx.compose.material.icons.filled.VerifiedUser
 import androidx.compose.material.icons.outlined.AccountBalanceWallet
 import androidx.compose.material.icons.outlined.Balance
 import androidx.compose.material.icons.outlined.Computer
+import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.FitnessCenter
 import androidx.compose.material.icons.outlined.Gavel
 import androidx.compose.material.icons.outlined.HelpOutline
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Language
+import androidx.compose.material.icons.outlined.LightMode
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.PersonOutline
 import androidx.compose.material.icons.outlined.Policy
@@ -71,10 +74,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -83,6 +89,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import coil.compose.AsyncImage
+import com.homies.men.R
 import com.homies.men.data.local.TokenManager
 import com.homies.men.data.model.UpdateProfileRequest
 import com.homies.men.data.model.User
@@ -92,13 +99,16 @@ import com.homies.men.data.repository.PaymentRepository
 import com.homies.men.ui.components.HomiesTopBarBrand
 import com.homies.men.ui.components.ToastManager
 import com.homies.men.ui.components.ToastType
+import com.homies.men.ui.theme.DarkThemePalette
 import com.homies.men.ui.theme.HomiesCyan
 import com.homies.men.ui.theme.HomiesElectricBlue
 import com.homies.men.ui.theme.HomiesError
 import com.homies.men.ui.theme.HomiesNavyBg
 import com.homies.men.ui.theme.HomiesNavyBorder
 import com.homies.men.ui.theme.HomiesNavyCard
+import com.homies.men.ui.theme.HomiesOnAccent
 import com.homies.men.ui.theme.HomiesSoftGrey
+import com.homies.men.ui.theme.HomiesThemeManager
 import com.homies.men.ui.theme.HomiesWhite
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.launch
@@ -382,12 +392,76 @@ fun ProfileRedesignedScreen(
 
     // Account Settings Dialog (Edit Account, Community Guidelines, About, Terms, Privacy, Logout)
     if (showSettingsDialog) {
+        val settingsContext = LocalContext.current
         AlertDialog(
             onDismissRequest = { showSettingsDialog = false },
             containerColor = HomiesNavyCard,
             title = { Text("Account & Settings", color = HomiesWhite, fontWeight = FontWeight.Bold) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    // Dark Mode Shade selector (live preview across the entire app)
+                    Text(
+                        text = "Dark Mode Shade",
+                        color = HomiesSoftGrey,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(bottom = 2.dp)
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        DarkThemePalette.entries.forEach { palette ->
+                            val selected = HomiesThemeManager.isDarkMode && HomiesThemeManager.darkPalette == palette
+                            Surface(
+                                color = palette.bg,
+                                shape = RoundedCornerShape(12.dp),
+                                border = BorderStroke(
+                                    width = if (selected) 1.5.dp else 1.dp,
+                                    color = if (selected) HomiesCyan else palette.border
+                                ),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clickable { HomiesThemeManager.setDarkPalette(settingsContext, palette) }
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(vertical = 10.dp, horizontal = 6.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(5.dp)
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(20.dp)
+                                            .clip(CircleShape)
+                                            .background(palette.card)
+                                            .border(
+                                                width = 1.5.dp,
+                                                color = if (selected) HomiesCyan else palette.border,
+                                                shape = CircleShape
+                                            ),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        if (selected) {
+                                            Icon(
+                                                imageVector = Icons.Default.Check,
+                                                contentDescription = "Selected",
+                                                tint = HomiesCyan,
+                                                modifier = Modifier.size(12.dp)
+                                            )
+                                        }
+                                    }
+                                    Text(
+                                        text = palette.label,
+                                        color = HomiesOnAccent,
+                                        fontSize = 11.sp,
+                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                        maxLines = 1
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    HorizontalDivider(color = HomiesNavyBorder, modifier = Modifier.padding(vertical = 6.dp))
                     SettingsMenuDialogRow(Icons.Outlined.PersonOutline, "Edit Account Details") {
                         showSettingsDialog = false
                         showEditIdentityDialog = true
@@ -496,138 +570,216 @@ fun ProfileRedesignedScreen(
             }
         }
 
+        val context = LocalContext.current
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 18.dp)
                 .padding(bottom = 118.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            // B. Crisis Help Pill (top-left, compact, blue outlined)
-            Row(
+            // B & C. Option 1 Atmospheric Profile Hero Banner (PROFILE + cyan bar, Crisis Help + Theme Toggle, Centered Overlapping Avatar)
+            val heroDarkScrim = Color(0xFF061426)
+            Box(
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Image(
+                    painter = painterResource(id = R.drawable.profile_hero_bg),
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.matchParentSize()
+                )
+
+                // Vertical scrim: subtle top blend + vibrant aurora center + seamless bottom fade into HomiesNavyBg
+                Box(
+                    modifier = Modifier
+                        .matchParentSize()
+                        .background(
+                            Brush.verticalGradient(
+                                colorStops = arrayOf(
+                                    0.0f to heroDarkScrim.copy(alpha = 0.62f),
+                                    0.22f to heroDarkScrim.copy(alpha = 0.16f),
+                                    0.58f to heroDarkScrim.copy(alpha = 0.42f),
+                                    0.82f to HomiesNavyBg.copy(alpha = 0.90f),
+                                    1.0f to HomiesNavyBg
+                                )
+                            )
+                        )
+                )
+
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 18.dp, end = 18.dp, top = 12.dp, bottom = 14.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    // Top Row: PROFILE + cyan underline on left; Crisis Help + Theme Toggle stacked on right
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.Top
+                    ) {
+                        Column(modifier = Modifier.padding(top = 2.dp)) {
+                            Text(
+                                text = "PROFILE",
+                                color = HomiesOnAccent.copy(alpha = 0.95f),
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                letterSpacing = 4.5.sp
+                            )
+                            Spacer(Modifier.height(5.dp))
+                            Box(
+                                modifier = Modifier
+                                    .width(52.dp)
+                                    .height(3.dp)
+                                    .clip(RoundedCornerShape(50))
+                                    .background(Color(0xFF16C9E8))
+                            )
+                        }
+
+                        Column(
+                            horizontalAlignment = Alignment.End,
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            // Crisis Help Pill
+                            Surface(
+                                color = Color(0xCC0A1C33),
+                                shape = RoundedCornerShape(50),
+                                border = BorderStroke(1.2.dp, Color(0xFFFF5C6C).copy(alpha = 0.78f)),
+                                modifier = Modifier.clickable(onClick = onOpenCrisisHelp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 13.dp, vertical = 7.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text("🚨", fontSize = 13.sp)
+                                    Spacer(Modifier.width(6.dp))
+                                    Text(
+                                        text = "Crisis Help",
+                                        color = HomiesOnAccent,
+                                        fontSize = 12.5.sp,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                }
+                            }
+
+                            // Dark / Light Theme Toggle right below Crisis Help
+                            ThemeModeTogglePill(
+                                isDarkMode = HomiesThemeManager.isDarkMode,
+                                onToggle = { HomiesThemeManager.toggle(context) }
+                            )
+                        }
+                    }
+
+                    Spacer(Modifier.height(6.dp))
+
+                    // Centered Glowing Avatar + Edit Badge
+                    Box(
+                        modifier = Modifier
+                            .size(98.dp)
+                            .clickable { showEditIdentityDialog = true },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(94.dp)
+                                .shadow(
+                                    elevation = 14.dp,
+                                    shape = CircleShape,
+                                    ambientColor = Color(0xFF16C9E8),
+                                    spotColor = Color(0xFF079BFA)
+                                )
+                                .clip(CircleShape)
+                                .background(Color(0xFF0A1D33))
+                                .border(
+                                    width = 2.5.dp,
+                                    brush = Brush.linearGradient(listOf(Color(0xFF16C9E8), Color(0xFF079BFA))),
+                                    shape = CircleShape
+                                ),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            if (!user?.profileImage.isNullOrBlank()) {
+                                AsyncImage(
+                                    model = user?.profileImage,
+                                    contentDescription = "Member avatar",
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                            } else {
+                                Text(
+                                    text = avatarInitials,
+                                    color = HomiesOnAccent,
+                                    fontSize = 32.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+
+                        // Edit avatar badge
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.BottomEnd)
+                                .size(28.dp)
+                                .clip(CircleShape)
+                                .background(Color(0xFF123052))
+                                .border(1.5.dp, Color(0xFF079BFA), CircleShape),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Edit,
+                                contentDescription = "Edit Identity",
+                                tint = HomiesOnAccent,
+                                modifier = Modifier.size(14.dp)
+                            )
+                        }
+                    }
+
+                    Spacer(Modifier.height(10.dp))
+
+                    Text(
+                        text = "@$handle",
+                        color = HomiesWhite,
+                        fontSize = 22.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.clickable { showEditIdentityDialog = true }
+                    )
+
+                    Spacer(Modifier.height(6.dp))
+
+                    Surface(
+                        color = HomiesNavyCard.copy(alpha = 0.92f),
+                        shape = RoundedCornerShape(50),
+                        border = BorderStroke(1.dp, HomiesNavyBorder)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "Homies Member",
+                                color = HomiesSoftGrey,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Medium
+                            )
+                            Spacer(Modifier.width(5.dp))
+                            Icon(
+                                imageVector = Icons.Default.VerifiedUser,
+                                contentDescription = "Verified Member",
+                                tint = HomiesCyan,
+                                modifier = Modifier.size(15.dp)
+                            )
+                        }
+                    }
+                }
+            }
+
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = 4.dp),
-                horizontalArrangement = Arrangement.Start
+                    .padding(horizontal = 18.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Surface(
-                    color = HomiesNavyCard,
-                    shape = RoundedCornerShape(50),
-                    border = BorderStroke(1.2.dp, HomiesElectricBlue.copy(alpha = 0.75f)),
-                    modifier = Modifier.clickable(onClick = onOpenCrisisHelp)
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text("🚨", fontSize = 14.sp)
-                        Spacer(Modifier.width(6.dp))
-                        Text(
-                            text = "Crisis Help",
-                            color = HomiesWhite,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    }
-                }
-            }
-
-            Spacer(Modifier.height(6.dp))
-
-            // C. Anonymous Member Identity (Centered Avatar + Edit Badge + @handle + Homies Member)
-            Box(
-                modifier = Modifier
-                    .size(98.dp)
-                    .clickable { showEditIdentityDialog = true },
-                contentAlignment = Alignment.Center
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(94.dp)
-                        .clip(CircleShape)
-                        .background(Color(0xFF0A1D33))
-                        .border(
-                            width = 2.5.dp,
-                            brush = Brush.linearGradient(listOf(HomiesCyan, HomiesElectricBlue)),
-                            shape = CircleShape
-                        ),
-                    contentAlignment = Alignment.Center
-                ) {
-                    if (!user?.profileImage.isNullOrBlank()) {
-                        AsyncImage(
-                            model = user?.profileImage,
-                            contentDescription = "Member avatar",
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier.fillMaxSize()
-                        )
-                    } else {
-                        Text(
-                            text = avatarInitials,
-                            color = HomiesWhite,
-                            fontSize = 32.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                }
-
-                // Edit avatar badge
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.BottomEnd)
-                        .size(28.dp)
-                        .clip(CircleShape)
-                        .background(Color(0xFF123052))
-                        .border(1.5.dp, HomiesElectricBlue, CircleShape),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Edit,
-                        contentDescription = "Edit Identity",
-                        tint = HomiesWhite,
-                        modifier = Modifier.size(14.dp)
-                    )
-                }
-            }
-
-            Spacer(Modifier.height(10.dp))
-
-            Text(
-                text = "@$handle",
-                color = HomiesWhite,
-                fontSize = 21.sp,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.clickable { showEditIdentityDialog = true }
-            )
-
-            Spacer(Modifier.height(6.dp))
-
-            Surface(
-                color = HomiesNavyCard,
-                shape = RoundedCornerShape(50),
-                border = BorderStroke(1.dp, HomiesNavyBorder)
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "Homies Member",
-                        color = HomiesSoftGrey,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Medium
-                    )
-                    Spacer(Modifier.width(5.dp))
-                    Icon(
-                        imageVector = Icons.Default.VerifiedUser,
-                        contentDescription = "Verified Member",
-                        tint = HomiesCyan,
-                        modifier = Modifier.size(15.dp)
-                    )
-                }
-            }
-
-            Spacer(Modifier.height(20.dp))
+                Spacer(Modifier.height(8.dp))
 
             // D. My Wallet Card (Real backend balance)
             val formattedBalance = viewModel.walletBalance?.let { bal ->
@@ -795,6 +947,7 @@ fun ProfileRedesignedScreen(
                     )
                 }
             }
+            }
         }
     }
 }
@@ -806,7 +959,8 @@ private fun ProfilePreferenceSection(
     title: String,
     items: List<String>,
     addButtonLabel: String,
-    onEdit: () -> Unit
+    onEdit: () -> Unit,
+    trailingContent: (@Composable () -> Unit)? = null
 ) {
     Column(modifier = Modifier.fillMaxWidth()) {
         Row(
@@ -874,6 +1028,66 @@ private fun ProfilePreferenceSection(
                     Spacer(Modifier.width(4.dp))
                     Text(addButtonLabel, color = HomiesSoftGrey, fontSize = 13.sp, fontWeight = FontWeight.Medium)
                 }
+            }
+
+            trailingContent?.invoke()
+        }
+    }
+}
+
+@Composable
+private fun ThemeModeTogglePill(
+    isDarkMode: Boolean,
+    onToggle: () -> Unit
+) {
+    Surface(
+        color = Color(0xCC0A1C33),
+        shape = RoundedCornerShape(50),
+        border = BorderStroke(
+            1.dp,
+            if (isDarkMode) Color(0xFF16C9E8).copy(alpha = 0.55f) else Color(0xFFFFC107).copy(alpha = 0.70f)
+        ),
+        modifier = Modifier.clickable(onClick = onToggle)
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Icon(
+                imageVector = if (isDarkMode) Icons.Outlined.DarkMode else Icons.Outlined.LightMode,
+                contentDescription = if (isDarkMode) "Dark Mode" else "Light Mode",
+                tint = if (isDarkMode) Color(0xFF16C9E8) else Color(0xFFFFC107),
+                modifier = Modifier.size(14.dp)
+            )
+            Text(
+                text = if (isDarkMode) "Dark" else "Light",
+                color = HomiesOnAccent,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Medium
+            )
+            Box(
+                modifier = Modifier
+                    .width(26.dp)
+                    .height(15.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(
+                        if (isDarkMode) Color(0xFF079BFA) else Color(0xFFFFC107).copy(alpha = 0.28f)
+                    )
+                    .border(
+                        width = 1.dp,
+                        color = if (isDarkMode) Color(0xFF16C9E8) else Color(0xFFFFC107),
+                        shape = RoundedCornerShape(50)
+                    )
+                    .padding(2.dp),
+                contentAlignment = if (isDarkMode) Alignment.CenterEnd else Alignment.CenterStart
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(9.dp)
+                        .clip(CircleShape)
+                        .background(if (isDarkMode) HomiesOnAccent else Color(0xFFFFC107))
+                )
             }
         }
     }

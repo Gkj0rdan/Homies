@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.homies.men.R
 import com.homies.men.ui.theme.HomiesSoftGrey
+import com.homies.men.ui.theme.HomiesWhite
 
 /**
  * Shared top-left header brand lockup used identically across Social, Evolve, and Seek Help
@@ -54,30 +55,17 @@ fun HomiesTopBarBrand(
         )
         Spacer(modifier = Modifier.width(9.dp))
         Column(verticalArrangement = Arrangement.Center) {
-            Row(verticalAlignment = Alignment.Top) {
-                Text(
-                    text = "Homies",
-                    color = Color.White,
-                    fontSize = 23.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    letterSpacing = 0.2.sp,
-                    style = TextStyle(
-                        lineHeight = 23.sp,
-                        platformStyle = PlatformTextStyle(includeFontPadding = false)
-                    )
+            Text(
+                text = "Homies",
+                color = HomiesWhite,
+                fontSize = 23.sp,
+                fontWeight = FontWeight.ExtraBold,
+                letterSpacing = 0.2.sp,
+                style = TextStyle(
+                    lineHeight = 23.sp,
+                    platformStyle = PlatformTextStyle(includeFontPadding = false)
                 )
-                Text(
-                    text = "\u00AE",
-                    color = Color.White,
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    style = TextStyle(
-                        lineHeight = 10.sp,
-                        platformStyle = PlatformTextStyle(includeFontPadding = false)
-                    ),
-                    modifier = Modifier.padding(top = 2.dp, start = 1.dp)
-                )
-            }
+            )
             Text(
                 text = "Men Ki Baat",
                 color = HomiesSoftGrey,
@@ -114,22 +102,13 @@ fun HomiesBrandMark(
 
         Spacer(modifier = Modifier.height(6.dp))
 
-        Row(verticalAlignment = Alignment.Top) {
-            Text(
-                text = "HOMIES",
-                color = Color.White,
-                fontSize = titleFontSize,
-                fontWeight = FontWeight.ExtraBold,
-                letterSpacing = 1.5.sp
-            )
-            Text(
-                text = "\u00AE",
-                color = Color.White,
-                fontSize = regFontSize,
-                fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.padding(top = 4.dp, start = 2.dp)
-            )
-        }
+        Text(
+            text = "HOMIES",
+            color = Color.White,
+            fontSize = titleFontSize,
+            fontWeight = FontWeight.ExtraBold,
+            letterSpacing = 1.5.sp
+        )
 
         Spacer(modifier = Modifier.height(4.dp))
 
